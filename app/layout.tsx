@@ -23,6 +23,7 @@ const outfit = Outfit({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://theboxstory.co.in"),
   title: "The Box Story | Premium Gifting & Celebration Hampers",
   description: "Exquisite pre-curated collections, AI-powered gift matchers, and custom build-a-box hamper designs for weddings, corporate gifting, and celebrations.",
   keywords: "gifting, hampers, premium gifts, custom hampers, Diwali gifts, corporate gifting, The Box Story",

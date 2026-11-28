@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const resolvedParams = await params;
   const post = await getBlogPostBySlug(resolvedParams.slug);
   if (!post) return { title: "Blog Not Found" };
-  const imageUrl = post.image.startsWith("http") ? post.image : `https://theboxstory.com${post.image}`;
+  const imageUrl = post.image.startsWith("http") ? post.image : `https://theboxstory.co.in${post.image}`;
   return {
     title: `${post.title} | Gifting Inspiration - The Box Story`,
     description: post.excerpt,
@@ -114,8 +114,8 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
   }
 
   // Pre-formatted Pinterest save link parameters
-  const absolutePostUrl = `https://theboxstory.com/blogs/${post.slug}`;
-  const absoluteMediaUrl = post.image.startsWith("http") ? post.image : `https://theboxstory.com${post.image}`;
+  const absolutePostUrl = `https://theboxstory.co.in/blogs/${post.slug}`;
+  const absoluteMediaUrl = post.image.startsWith("http") ? post.image : `https://theboxstory.co.in${post.image}`;
   const pinterestShareUrl = `https://pinterest.com/pin/create/button/?url=${encodeURIComponent(absolutePostUrl)}&media=${encodeURIComponent(absoluteMediaUrl)}&description=${encodeURIComponent(post.title + " - " + post.excerpt)}`;
 
   return (

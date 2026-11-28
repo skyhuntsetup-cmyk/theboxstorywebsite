@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { supabase } from "../lib/supabase";
 import { getAllBlogPosts } from "../lib/blog";
 
-const BASE_URL = "https://theboxstory.com";
+const BASE_URL = "https://theboxstory.co.in";
 
 const STATIC_ROUTES = [
   "", "/about", "/contact", "/collections", "/collections/divine", "/collections/diwali",
