@@ -1075,3 +1075,39 @@ DROP POLICY IF EXISTS "Allow authenticated full access on contact_messages" ON p
 CREATE POLICY "Allow authenticated full access on contact_messages"
 ON public.contact_messages FOR ALL
 USING (auth.role() = 'authenticated');
+
+-- 21. christmas_orders: a dedicated, trackable order record for the
+-- /christmas catalogue (distinct from catalogue_leads, which stays a
+-- lightweight "someone was browsing" lead feed for the admin Leads tab).
+-- Each row gets a human-shareable order_number (format XMAS-YYMMDD-XXXX,
+-- generated in lib/christmasOrders.ts) that the customer gets back over
+-- WhatsApp and can later look up on /christmas/track.
+--
+-- Deliberately NO public insert/select policy — every read/write goes
+-- through an API route using the service-role client (getSupabaseAdmin),
+-- same convention as the Razorpay-era writes on the main `orders` table.
+-- That keeps customer names/phone numbers here from being listable via the
+-- anon key, and keeps order-number generation (with its retry-on-collision
+-- logic) server-side where it belongs.
+CREATE TABLE IF NOT EXISTS public.christmas_orders (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    order_number TEXT NOT NULL UNIQUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL,
+    customer_name TEXT NOT NULL,
+    customer_phone TEXT NOT NULL,
+    cart_items JSONB NOT NULL,
+    subtotal NUMERIC NOT NULL,
+    discount_rate NUMERIC NOT NULL DEFAULT 0,
+    discount_amount NUMERIC NOT NULL DEFAULT 0,
+    total NUMERIC NOT NULL,
+    status TEXT NOT NULL DEFAULT 'awaiting_payment' CHECK (status IN ('awaiting_payment', 'payment_confirmed', 'processing', 'shipped', 'delivered', 'cancelled')),
+    notes TEXT
+);
+
+ALTER TABLE public.christmas_orders ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow authenticated full access on christmas_orders" ON public.christmas_orders;
+CREATE POLICY "Allow authenticated full access on christmas_orders"
+ON public.christmas_orders FOR ALL
+USING (auth.role() = 'authenticated');

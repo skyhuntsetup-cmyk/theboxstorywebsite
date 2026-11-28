@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import Link from "next/link";
 import { jsPDF } from "jspdf";
 import { motion } from "framer-motion";
 import {
   ShoppingBag, Plus, Minus, Trash2, Gift, Loader, MessageCircle, X, ArrowRight,
-  TreePine, Volume2, VolumeX, Camera, Sparkles, Eye,
+  TreePine, Volume2, VolumeX, Camera, Sparkles, Eye, CheckCircle2, FileText, PackageSearch, Copy, Check,
 } from "lucide-react";
 import {
   CHRISTMAS_PRODUCTS, CHRISTMAS_CATEGORIES, type ChristmasProduct,
@@ -102,8 +103,14 @@ function Snowfall() {
   );
 }
 
+interface FinalizedOrder {
+  orderNumber: string;
+  total: number;
+  pdfUrl: string | null;
+}
+
 export default function ChristmasCataloguePage() {
-  const [step, setStep] = useState<"info" | "browse">("info");
+  const [step, setStep] = useState<"info" | "browse" | "confirmed">("info");
   const [name, setName] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
 
@@ -113,6 +120,8 @@ export default function ChristmasCataloguePage() {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [lightboxImage, setLightboxImage] = useState<{ src: string; alt: string } | null>(null);
+  const [finalizedOrder, setFinalizedOrder] = useState<FinalizedOrder | null>(null);
+  const [orderNumberCopied, setOrderNumberCopied] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
@@ -208,19 +217,15 @@ export default function ChristmasCataloguePage() {
   const nextTier = getNextTier(subtotal);
   const hasPersonalizedItems = cart.some((i) => i.needsPersonalization);
 
-  const handleCheckout = async () => {
-    if (cart.length === 0) return;
-    setIsCheckingOut(true);
-
-    // Open the WhatsApp tab synchronously, right here in the click handler —
-    // mobile Safari/Chrome only allow window.open() without blocking it as a
-    // popup when it happens in direct response to the click, not after an
-    // await. We redirect this already-open tab once the PDF is actually
-    // ready, further down.
-    const whatsappTab = window.open("", "_blank");
-
+  // Builds the order PDF client-side and returns a blob: URL to it — never
+  // throws; a PDF hiccup shouldn't stop the order from being finalized or
+  // sent on WhatsApp, since the message itself already has the full
+  // breakdown. The PDF becomes an on-demand "View Order PDF" link on the
+  // confirmation screen rather than something we try to auto-download or
+  // auto-open — a plain link click is never blocked by a popup blocker,
+  // which repeated forced-download attempts on mobile sometimes were.
+  const buildOrderPdf = (orderNumber: string): string | null => {
     try {
-      // 1. Branded order-summary PDF.
       const doc = new jsPDF();
       let y = 20;
 
@@ -231,7 +236,13 @@ export default function ChristmasCataloguePage() {
       doc.setFontSize(10);
       doc.setTextColor(120);
       doc.text("Order Summary", 14, y);
-      y += 10;
+      y += 7;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      doc.setTextColor(15, 92, 61);
+      doc.text(`Order #${orderNumber}`, 14, y);
+      doc.setFont("helvetica", "normal");
+      y += 9;
 
       doc.setTextColor(0);
       doc.setFontSize(11);
@@ -287,11 +298,53 @@ export default function ChristmasCataloguePage() {
         doc.text("our team will message you on WhatsApp to collect these.", 14, y);
       }
 
-      const fileName = `TheBoxStory-Christmas-Order-${Date.now()}.pdf`;
-      doc.save(fileName);
+      // jsPDF's type definitions claim "bloburl" returns a URL object, but
+      // it actually returns a plain blob: string at runtime in this
+      // version (verified directly) — the cast works around the stale type.
+      return doc.output("bloburl") as unknown as string;
+    } catch (err) {
+      console.error("PDF generation failed (non-blocking):", err);
+      return null;
+    }
+  };
 
-      // 2. Save the lead + cart snapshot. subtotal here is the final
-      // discounted amount — the real order value, not the pre-discount sum.
+  const handleFinalizeOrder = async () => {
+    if (cart.length === 0) return;
+    setIsCheckingOut(true);
+
+    // Open the WhatsApp tab synchronously, right here in the click handler —
+    // mobile Safari/Chrome only allow window.open() without blocking it as a
+    // popup when it happens in direct response to the click, not after an
+    // await. We redirect this already-open tab once the order's actually
+    // been created, further down.
+    const whatsappTab = window.open("", "_blank");
+
+    try {
+      // 1. Finalize the order server-side — this is what gives it a
+      // trackable order number and makes it show up in /admin's Christmas
+      // Orders tab, independent of whether the WhatsApp handoff below ever
+      // completes.
+      const orderRes = await fetch("/api/christmas-orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerName: name,
+          customerPhone: whatsapp,
+          cartItems: cart.map((i) => ({ id: i.key, name: i.name, price: i.price, image: i.image, quantity: i.quantity })),
+          subtotal, discountRate, discountAmount, total,
+        }),
+      });
+      const orderData = await orderRes.json();
+      if (!orderRes.ok || !orderData.success) {
+        throw new Error(orderData.error || "Could not finalize the order — please try again.");
+      }
+      const orderNumber: string = orderData.orderNumber;
+
+      // 2. Order PDF, on-demand — see buildOrderPdf's comment.
+      const pdfUrl = buildOrderPdf(orderNumber);
+
+      // 3. Also feed the existing lead/notification pipeline (admin Leads
+      // tab + AiSensy WhatsApp alerts) — unchanged, non-blocking.
       fetch("/api/catalogue", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -301,14 +354,8 @@ export default function ChristmasCataloguePage() {
         }),
       }).catch(() => { /* non-blocking */ });
 
-      // Give the browser a moment to actually finish writing the PDF
-      // download before yanking the user away to WhatsApp — doc.save()
-      // kicks the download off but returns immediately, so without this
-      // pause people were landing on WhatsApp before they'd even seen the
-      // PDF appear.
-      await new Promise((resolve) => setTimeout(resolve, 1200));
-
-      // 3. Open WhatsApp with a pre-filled order summary.
+      // 4. Hand off to WhatsApp — framed as an already-placed order, asking
+      // how to pay, with the order number so support can find it instantly.
       const lines = cart.map((i) => `• ${i.name} x${i.quantity} — ₹${i.price * i.quantity}`).join("\n");
       const personalizationNote = hasPersonalizedItems
         ? "\n\n(Some items need a photo/name for personalization — I'll share that here.)"
@@ -317,21 +364,28 @@ export default function ChristmasCataloguePage() {
         ? `Subtotal: ₹${subtotal}\nFestive Discount (${Math.round(discountRate * 100)}% off): -₹${discountAmount}\nTotal: ₹${total}`
         : `Total: ₹${total}`;
       const message =
-        `🎄 Hi The Box Story! I'd like to place a Christmas order:\n\n${lines}\n\n${priceBreakdown}\n\n` +
+        `🎄 Hi The Box Story! I have placed the following order (Order #${orderNumber}):\n\n${lines}\n\n${priceBreakdown}\n\n` +
         `My name: ${name}\nMy WhatsApp: ${whatsapp}${personalizationNote}\n\n` +
-        `(I've just downloaded my order PDF — attaching it here.)`;
+        `How do I make the payment?`;
       const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
       if (whatsappTab) {
         whatsappTab.location.href = waUrl;
       } else {
         // Popup was blocked despite the synchronous open (some browsers
         // still refuse an empty-URL window.open) — fall back to a direct
-        // open, same as before.
+        // open.
         window.open(waUrl, "_blank");
       }
+
+      // 5. Done — show the on-page confirmation and clear the cart; this
+      // order is finalized, not just a tentative list anymore.
+      setFinalizedOrder({ orderNumber, total, pdfUrl });
+      setCart([]);
+      setIsCartOpen(false);
+      setStep("confirmed");
     } catch (err) {
       whatsappTab?.close();
-      throw err;
+      alert(err instanceof Error ? err.message : "Something went wrong finalizing your order — please try again.");
     } finally {
       setIsCheckingOut(false);
     }
@@ -415,6 +469,74 @@ export default function ChristmasCataloguePage() {
             </form>
           </motion.div>
         </div>
+      ) : step === "confirmed" && finalizedOrder ? (
+        <div className="relative min-h-[85vh] flex items-center justify-center px-6 py-12 overflow-hidden">
+          <Snowfall />
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="relative w-full max-w-md bg-white border-2 rounded-[32px] p-8 shadow-xl space-y-5 text-center"
+            style={{ borderColor: `${XMAS_GREEN}33` }}
+          >
+            <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto text-white" style={{ backgroundColor: XMAS_GREEN }}>
+              <CheckCircle2 className="w-8 h-8" />
+            </div>
+            <div className="space-y-2">
+              <h1 className="font-heading text-2xl font-black" style={{ color: XMAS_GREEN }}>🎉 Order Finalized!</h1>
+              <p className="text-xs text-slate-500">We&apos;ve sent your order to our team on WhatsApp — reply there to arrange payment.</p>
+            </div>
+
+            <div className="bg-[#FFF8EE] border-2 rounded-2xl p-4 space-y-1" style={{ borderColor: `${XMAS_GREEN}22` }}>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Your Order Number</span>
+              <div className="flex items-center justify-center space-x-2">
+                <span className="font-mono text-lg font-black" style={{ color: XMAS_GREEN }}>{finalizedOrder.orderNumber}</span>
+                <button
+                  onClick={() => {
+                    navigator.clipboard.writeText(finalizedOrder.orderNumber).then(() => {
+                      setOrderNumberCopied(true);
+                      setTimeout(() => setOrderNumberCopied(false), 2000);
+                    }).catch(() => { /* clipboard unavailable — not critical */ });
+                  }}
+                  className="p-1 text-slate-400 hover:text-slate-600"
+                  aria-label="Copy order number"
+                >
+                  {orderNumberCopied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                </button>
+              </div>
+              <p className="text-xs text-slate-500">Total: ₹{finalizedOrder.total}</p>
+            </div>
+
+            <div className="space-y-2.5">
+              {finalizedOrder.pdfUrl && (
+                <a
+                  href={finalizedOrder.pdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-3 border-2 rounded-xl font-bold text-sm transition-colors flex items-center justify-center space-x-2"
+                  style={{ borderColor: XMAS_GREEN, color: XMAS_GREEN }}
+                >
+                  <FileText className="w-4 h-4" />
+                  <span>View Order PDF</span>
+                </a>
+              )}
+              <a
+                href={`/christmas/track?order=${encodeURIComponent(finalizedOrder.orderNumber)}&phone=${encodeURIComponent(whatsapp)}`}
+                className="w-full py-3 border-2 rounded-xl font-bold text-sm transition-colors flex items-center justify-center space-x-2"
+                style={{ borderColor: XMAS_GREEN, color: XMAS_GREEN }}
+              >
+                <PackageSearch className="w-4 h-4" />
+                <span>Track This Order</span>
+              </a>
+              <button
+                onClick={() => setStep("browse")}
+                className="w-full py-3.5 text-white rounded-xl font-bold text-sm transition-colors hover:opacity-90"
+                style={{ backgroundColor: XMAS_RED }}
+              >
+                Continue Shopping
+              </button>
+            </div>
+          </motion.div>
+        </div>
       ) : (
         <div className="relative pb-32">
           {/* Hero */}
@@ -427,6 +549,9 @@ export default function ChristmasCataloguePage() {
               </span>
               <h1 className="font-heading text-3xl sm:text-5xl font-black">Hi {name.split(" ")[0]}, Merry Shopping! 🎅</h1>
               <p className="text-xs sm:text-sm text-white/80 max-w-xl mx-auto">Hampers, stocking stuffers, custom mugs and personalized frames &amp; ornaments — add anything you like, then share your order with us on WhatsApp.</p>
+              <Link href="/christmas/track" className="inline-block text-[12px] font-bold text-white/70 hover:text-white underline underline-offset-2">
+                Already placed an order? Track it here →
+              </Link>
             </div>
           </div>
 
@@ -648,19 +773,19 @@ export default function ChristmasCataloguePage() {
                 </div>
               </div>
               <button
-                onClick={handleCheckout}
+                onClick={handleFinalizeOrder}
                 disabled={cart.length === 0 || isCheckingOut}
                 className="w-full py-3.5 bg-[#25D366] hover:bg-[#1fb855] text-white rounded-xl font-bold text-sm transition-colors disabled:opacity-50 flex items-center justify-center space-x-2"
               >
                 {isCheckingOut ? (
                   <>
                     <Loader className="w-4 h-4 animate-spin" />
-                    <span>Preparing your PDF...</span>
+                    <span>Finalizing your order...</span>
                   </>
                 ) : (
                   <>
                     <MessageCircle className="w-4 h-4" />
-                    <span>Get PDF &amp; Share on WhatsApp</span>
+                    <span>Finalize Order &amp; Send on WhatsApp</span>
                   </>
                 )}
               </button>
@@ -672,7 +797,7 @@ export default function ChristmasCataloguePage() {
               >
                 Continue Shopping
               </button>
-              <p className="text-[12px] text-slate-400 text-center">Downloads your order as a PDF, then opens WhatsApp — attach the PDF there to send it to us.</p>
+              <p className="text-[12px] text-slate-400 text-center">Gives your order a tracking number and sends it to us on WhatsApp — reply there to arrange payment.</p>
             </div>
           </div>
         </div>

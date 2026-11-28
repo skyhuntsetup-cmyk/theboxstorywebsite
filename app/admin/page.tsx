@@ -18,8 +18,9 @@ import CustomersTab from "./CustomersTab";
 import LeadsTab from "./LeadsTab";
 import CatalogsTab from "./CatalogsTab";
 import MessagesTab from "./MessagesTab";
+import ChristmasOrdersTab from "./ChristmasOrdersTab";
 
-type AdminTab = "orders" | "inquiries" | "products" | "categories" | "stores" | "blog" | "packaging" | "inventory" | "portfolio" | "catalog" | "content" | "campaigns" | "billing" | "customers" | "leads" | "messages";
+type AdminTab = "orders" | "inquiries" | "products" | "categories" | "stores" | "blog" | "packaging" | "inventory" | "portfolio" | "catalog" | "content" | "campaigns" | "billing" | "customers" | "leads" | "messages" | "christmasOrders";
 
 export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState<AdminTab>("orders");
@@ -895,7 +896,7 @@ export default function AdminDashboard() {
       {/* Tabs & Search Bar */}
       <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-4 bg-teal-deep/5 p-2 rounded-2xl">
         <div className="flex space-x-1 flex-wrap gap-1">
-          {["orders", "inquiries", "products", "categories", "stores", "blog", "packaging", "inventory", "campaigns", "billing", "customers", "leads", "messages", "portfolio", "catalog", "content"].map((tab) => (
+          {["orders", "inquiries", "products", "categories", "stores", "blog", "packaging", "inventory", "campaigns", "billing", "customers", "leads", "christmasOrders", "messages", "portfolio", "catalog", "content"].map((tab) => (
             <button
               key={tab}
               onClick={() => {
@@ -922,12 +923,14 @@ export default function AdminDashboard() {
                           ? "Site Content"
                           : tab === "campaigns"
                             ? "Corporate Campaigns"
-                            : tab}
+                            : tab === "christmasOrders"
+                              ? "🎄 Christmas Orders"
+                              : tab}
             </button>
           ))}
         </div>
 
-        {activeTab !== "packaging" && activeTab !== "categories" && activeTab !== "stores" && activeTab !== "blog" && activeTab !== "campaigns" && activeTab !== "billing" && activeTab !== "customers" && activeTab !== "leads" && activeTab !== "catalog" && activeTab !== "messages" && (
+        {activeTab !== "packaging" && activeTab !== "categories" && activeTab !== "stores" && activeTab !== "blog" && activeTab !== "campaigns" && activeTab !== "billing" && activeTab !== "customers" && activeTab !== "leads" && activeTab !== "catalog" && activeTab !== "messages" && activeTab !== "christmasOrders" && (
           <div className="relative flex-1 sm:max-w-xs">
             <Search className="w-4 h-4 text-teal-deep/40 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -2464,6 +2467,12 @@ export default function AdminDashboard() {
           {activeTab === "catalog" && <CatalogsTab />}
 
           {activeTab === "messages" && <MessagesTab />}
+
+          {activeTab === "christmasOrders" && (
+            <div className="p-6">
+              <ChristmasOrdersTab />
+            </div>
+          )}
 
           {activeTab === "content" && !siteContentConfig && (
             <div className="p-12 text-center space-y-2">
