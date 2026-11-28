@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "../../../lib/supabase";
+import { notifyAdmin } from "../../../lib/aisensy";
 
 // Same in-memory rate limit pattern as /api/catalogue and /api/claim-campaign/submit.
 const attempts = new Map<string, { count: number; resetAt: number }>();
@@ -32,6 +33,10 @@ export async function POST(req: NextRequest) {
 
     const { error } = await supabase.from("contact_messages").insert([{ name, email, subject, message }]);
     if (error) return NextResponse.json({ success: false, error: error.message }, { status: 400 });
+
+    // No phone on this form (email-only), so there's no number to send the
+    // customer a WhatsApp confirmation — just alert the team.
+    await notifyAdmin({ eventType: "Contact Message", name, phone: "N/A (email-only form)", detail: `${email} · Subject: ${subject}` });
 
     return NextResponse.json({ success: true });
   } catch (err) {

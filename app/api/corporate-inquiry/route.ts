@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabase } from "../../../lib/supabase";
 import { syncCustomer } from "../../../lib/customerSync";
+import { notifyCustomer, notifyAdmin } from "../../../lib/aisensy";
 
 // Same in-memory rate limit pattern as /api/catalogue, /api/contact, etc.
 const attempts = new Map<string, { count: number; resetAt: number }>();
@@ -50,6 +51,14 @@ export async function POST(request: Request) {
     }
 
     await syncCustomer({ phone, name, email, company });
+
+    if (phone && name) {
+      const detail = `Requirement: ${quantity || "—"} units, budget ${budget || "—"}.`;
+      await Promise.all([
+        notifyCustomer({ name, phone, detail: `We've noted your corporate gifting requirement — ${quantity || "—"} units, budget ${budget || "—"}.` }),
+        notifyAdmin({ eventType: "Corporate Inquiry", name, phone, detail: `${company || "—"} · ${detail}` }),
+      ]);
+    }
 
     return NextResponse.json({ success: true, inquiry: data });
   } catch (err) {

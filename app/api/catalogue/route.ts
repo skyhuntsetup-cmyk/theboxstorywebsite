@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "../../../lib/supabase";
 import { syncCustomer } from "../../../lib/customerSync";
+import { notifyCustomer, notifyAdmin } from "../../../lib/aisensy";
 
 // Simple in-memory rate limit (same pattern as /api/admin/login): 10 shared
 // carts per IP per 5 minutes. Resets on server restart/cold start, an
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
     if (!name || !whatsapp || !Array.isArray(cart_items) || cart_items.length === 0) {
       return NextResponse.json({ success: false, error: "Name, WhatsApp number, and a non-empty cart are required." }, { status: 400 });
     }
-    const leadSource = source === "corporate" ? "corporate" : "shop";
+    const leadSource = source === "corporate" ? "corporate" : source === "christmas" ? "christmas" : "shop";
     if (leadSource === "corporate" && !company) {
       return NextResponse.json({ success: false, error: "Company name is required for a corporate quote." }, { status: 400 });
     }
@@ -47,6 +48,18 @@ export async function POST(req: NextRequest) {
     if (error) return NextResponse.json({ success: false, error: error.message }, { status: 400 });
 
     await syncCustomer({ phone: whatsapp, name, email, company });
+
+    const cartSummary = `${cart_items.length} item${cart_items.length === 1 ? "" : "s"} worth ₹${Number(subtotal) || 0}`;
+    const detail = leadSource === "corporate"
+      ? `We've noted ${company}'s tentative selection — ${cartSummary}.`
+      : leadSource === "christmas"
+      ? `We've received your Christmas order list — ${cartSummary}. 🎄`
+      : `We've received your gift list — ${cartSummary}.`;
+    const eventType = leadSource === "corporate" ? "Corporate Quote" : leadSource === "christmas" ? "Christmas Catalogue Order" : "Catalogue Lead";
+    await Promise.all([
+      notifyCustomer({ name, phone: whatsapp, detail }),
+      notifyAdmin({ eventType, name, phone: whatsapp, detail: cartSummary }),
+    ]);
 
     return NextResponse.json({ success: true });
   } catch (err) {
