@@ -14,6 +14,27 @@ import {
 const LEAD_STORAGE_KEY = "tbs_christmas_lead";
 const WHATSAPP_NUMBER = "917838783488";
 
+// Festive tiered discount — applied automatically based on cart subtotal,
+// no code needed. Ascending so getNextTier can just find the first
+// threshold not yet met.
+const DISCOUNT_TIERS: { threshold: number; rate: number }[] = [
+  { threshold: 1000, rate: 0.05 },
+  { threshold: 2000, rate: 0.10 },
+  { threshold: 3000, rate: 0.15 },
+];
+
+function getDiscountRate(amount: number): number {
+  let rate = 0;
+  for (const tier of DISCOUNT_TIERS) {
+    if (amount >= tier.threshold) rate = tier.rate;
+  }
+  return rate;
+}
+
+function getNextTier(amount: number): { threshold: number; rate: number } | null {
+  return DISCOUNT_TIERS.find((t) => amount < t.threshold) || null;
+}
+
 // Christmas red/green — deliberately not the site's teal/rani-pink palette;
 // this page is a one-season reskin, kept local rather than touching
 // globals.css.
@@ -170,6 +191,10 @@ export default function ChristmasCataloguePage() {
   const removeFromCart = (key: string) => setCart((prev) => prev.filter((i) => i.key !== key));
 
   const subtotal = cart.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const discountRate = getDiscountRate(subtotal);
+  const discountAmount = Math.round(subtotal * discountRate);
+  const total = subtotal - discountAmount;
+  const nextTier = getNextTier(subtotal);
   const hasPersonalizedItems = cart.some((i) => i.needsPersonalization);
 
   const handleCheckout = async () => {
@@ -226,9 +251,20 @@ export default function ChristmasCataloguePage() {
       y += 4;
       doc.line(14, y, 196, y);
       y += 8;
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
+      doc.setTextColor(80);
+      doc.text(`Subtotal: Rs ${subtotal}`, 100, y);
+      y += 6;
+      if (discountRate > 0) {
+        doc.setTextColor(179, 25, 42);
+        doc.text(`Festive Discount (${Math.round(discountRate * 100)}% off): -Rs ${discountAmount}`, 100, y);
+        y += 6;
+      }
+      doc.setTextColor(0);
       doc.setFont("helvetica", "bold");
       doc.setFontSize(12);
-      doc.text(`Total: Rs ${subtotal}`, 150, y);
+      doc.text(`Total: Rs ${total}`, 100, y);
 
       if (hasPersonalizedItems) {
         y += 10;
@@ -243,12 +279,13 @@ export default function ChristmasCataloguePage() {
       const fileName = `TheBoxStory-Christmas-Order-${Date.now()}.pdf`;
       doc.save(fileName);
 
-      // 2. Save the lead + cart snapshot.
+      // 2. Save the lead + cart snapshot. subtotal here is the final
+      // discounted amount — the real order value, not the pre-discount sum.
       fetch("/api/catalogue", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name, whatsapp, subtotal, source: "christmas",
+          name, whatsapp, subtotal: total, source: "christmas",
           cart_items: cart.map((i) => ({ id: i.key, name: i.name, price: i.price, image: i.image, quantity: i.quantity })),
         }),
       }).catch(() => { /* non-blocking */ });
@@ -265,8 +302,11 @@ export default function ChristmasCataloguePage() {
       const personalizationNote = hasPersonalizedItems
         ? "\n\n(Some items need a photo/name for personalization — I'll share that here.)"
         : "";
+      const priceBreakdown = discountRate > 0
+        ? `Subtotal: ₹${subtotal}\nFestive Discount (${Math.round(discountRate * 100)}% off): -₹${discountAmount}\nTotal: ₹${total}`
+        : `Total: ₹${total}`;
       const message =
-        `🎄 Hi The Box Story! I'd like to place a Christmas order:\n\n${lines}\n\nTotal: ₹${subtotal}\n\n` +
+        `🎄 Hi The Box Story! I'd like to place a Christmas order:\n\n${lines}\n\n${priceBreakdown}\n\n` +
         `My name: ${name}\nMy WhatsApp: ${whatsapp}${personalizationNote}\n\n` +
         `(I've just downloaded my order PDF — attaching it here.)`;
       const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
@@ -380,6 +420,34 @@ export default function ChristmasCataloguePage() {
           </div>
 
           <div className="max-w-6xl mx-auto px-6 pt-6 space-y-6">
+            {/* Festive Savings banner — tiers displayed up front, applied
+                automatically at checkout, no code needed. */}
+            <div className="rounded-3xl p-5 border-2 space-y-2.5" style={{ borderColor: `${XMAS_GREEN}33`, backgroundColor: `${XMAS_GREEN}0A` }}>
+              <div className="flex items-center space-x-2 text-sm font-bold" style={{ color: XMAS_GREEN }}>
+                <Gift className="w-4 h-4" />
+                <span>Festive Savings — applied automatically at checkout</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {DISCOUNT_TIERS.map((tier) => {
+                  const unlocked = subtotal >= tier.threshold;
+                  return (
+                    <span
+                      key={tier.threshold}
+                      className="text-[12px] font-bold px-3 py-1.5 rounded-full border-2"
+                      style={unlocked ? { backgroundColor: XMAS_GREEN, borderColor: XMAS_GREEN, color: "white" } : { borderColor: "#e2e8f0", color: "#475569" }}
+                    >
+                      {Math.round(tier.rate * 100)}% off ₹{tier.threshold.toLocaleString("en-IN")}+
+                    </span>
+                  );
+                })}
+              </div>
+              {cart.length > 0 && nextTier && (
+                <p className="text-[12px] font-semibold" style={{ color: XMAS_GREEN }}>
+                  Add ₹{nextTier.threshold - subtotal} more to unlock {Math.round(nextTier.rate * 100)}% off!
+                </p>
+              )}
+            </div>
+
             {/* Cart summary bar */}
             <div className="flex justify-end">
               <button
@@ -388,7 +456,8 @@ export default function ChristmasCataloguePage() {
                 style={{ borderColor: XMAS_RED, color: XMAS_RED }}
               >
                 <ShoppingBag className="w-4 h-4" />
-                <span>{cart.reduce((n, i) => n + i.quantity, 0)} items · ₹{subtotal}</span>
+                <span>{cart.reduce((n, i) => n + i.quantity, 0)} items · ₹{total}</span>
+                {discountRate > 0 && <span className="text-[11px] font-black" style={{ color: XMAS_GREEN }}>({Math.round(discountRate * 100)}% off)</span>}
               </button>
             </div>
 
@@ -538,9 +607,26 @@ export default function ChristmasCataloguePage() {
               )}
             </div>
             <div className="p-6 border-t border-slate-100 space-y-3">
-              <div className="flex justify-between text-sm font-bold text-slate-800">
-                <span>Total</span>
-                <span>₹{subtotal}</span>
+              {nextTier && cart.length > 0 && (
+                <p className="text-[12px] font-semibold text-center" style={{ color: XMAS_GREEN }}>
+                  🎁 Add ₹{nextTier.threshold - subtotal} more to unlock {Math.round(nextTier.rate * 100)}% off!
+                </p>
+              )}
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-xs text-slate-500">
+                  <span>Subtotal</span>
+                  <span>₹{subtotal}</span>
+                </div>
+                {discountRate > 0 && (
+                  <div className="flex justify-between text-xs font-bold" style={{ color: XMAS_RED }}>
+                    <span>Festive Discount ({Math.round(discountRate * 100)}% off)</span>
+                    <span>-₹{discountAmount}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-sm font-bold text-slate-800 pt-1.5 border-t border-slate-100">
+                  <span>Total</span>
+                  <span>₹{total}</span>
+                </div>
               </div>
               <button
                 onClick={handleCheckout}
