@@ -378,6 +378,13 @@ export default function CorporateQuotePage() {
                   </>
                 )}
               </button>
+              <button
+                onClick={() => setIsCartOpen(false)}
+                disabled={isSubmitting}
+                className="w-full py-3 border-2 border-teal-deep text-teal-deep rounded-xl font-bold text-sm transition-colors disabled:opacity-50 hover:bg-teal-deep/5"
+              >
+                Continue Shopping
+              </button>
               <p className="text-[12px] text-teal-deep/40 text-center">Downloads a PDF for your records and sends this to our team.</p>
             </div>
           </div>

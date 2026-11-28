@@ -124,6 +124,13 @@ export default function CataloguePage() {
     if (cart.length === 0) return;
     setIsCheckingOut(true);
 
+    // Open the WhatsApp tab synchronously, right here in the click handler —
+    // mobile Safari/Chrome only allow window.open() without blocking it as a
+    // popup when it happens in direct response to the click, not after an
+    // await. We redirect this already-open tab once the PDF is actually
+    // ready, further down.
+    const whatsappTab = window.open("", "_blank");
+
     try {
       // 1. Generate a branded order-summary PDF and download it.
       const doc = new jsPDF();
@@ -181,6 +188,11 @@ export default function CataloguePage() {
         body: JSON.stringify({ name, whatsapp, cart_items: cart, subtotal }),
       }).catch(() => { /* non-blocking */ });
 
+      // Give the browser a moment to actually finish writing the PDF
+      // download before yanking the user away to WhatsApp — doc.save()
+      // kicks the download off but returns immediately.
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+
       // 3. Open WhatsApp with a pre-filled order summary. WhatsApp's web
       // deep link can't auto-attach a file, so the message asks the
       // customer to attach the PDF that just downloaded.
@@ -191,7 +203,14 @@ export default function CataloguePage() {
         `My name: ${name}\nMy WhatsApp: ${whatsapp}\n\n` +
         `(I've just downloaded my order PDF — attaching it here.)`;
       const waUrl = `https://wa.me/${businessNumber}?text=${encodeURIComponent(message)}`;
-      window.open(waUrl, "_blank");
+      if (whatsappTab) {
+        whatsappTab.location.href = waUrl;
+      } else {
+        window.open(waUrl, "_blank");
+      }
+    } catch (err) {
+      whatsappTab?.close();
+      throw err;
     } finally {
       setIsCheckingOut(false);
     }
@@ -380,12 +399,24 @@ export default function CataloguePage() {
                 disabled={cart.length === 0 || isCheckingOut}
                 className="w-full py-3.5 bg-[#25D366] hover:bg-[#1fb855] text-white rounded-xl font-bold text-sm transition-colors disabled:opacity-50 flex items-center justify-center space-x-2"
               >
-                {isCheckingOut ? <Loader className="w-4 h-4 animate-spin" /> : (
+                {isCheckingOut ? (
+                  <>
+                    <Loader className="w-4 h-4 animate-spin" />
+                    <span>Preparing your PDF...</span>
+                  </>
+                ) : (
                   <>
                     <MessageCircle className="w-4 h-4" />
                     <span>Get PDF & Share on WhatsApp</span>
                   </>
                 )}
+              </button>
+              <button
+                onClick={() => setIsCartOpen(false)}
+                disabled={isCheckingOut}
+                className="w-full py-3 border-2 border-teal-deep text-teal-deep rounded-xl font-bold text-sm transition-colors disabled:opacity-50 hover:bg-teal-deep/5"
+              >
+                Continue Shopping
               </button>
               <p className="text-[12px] text-teal-deep/40 text-center">Downloads your order as a PDF, then opens WhatsApp — attach the PDF there to send it to us.</p>
             </div>

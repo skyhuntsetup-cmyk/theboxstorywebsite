@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import { Playfair_Display, Outfit } from "next/font/google";
 import "./globals.css";
@@ -27,6 +27,14 @@ export const metadata: Metadata = {
   title: "The Box Story | Premium Gifting & Celebration Hampers",
   description: "Exquisite pre-curated collections, AI-powered gift matchers, and custom build-a-box hamper designs for weddings, corporate gifting, and celebrations.",
   keywords: "gifting, hampers, premium gifts, custom hampers, Diwali gifts, corporate gifting, The Box Story",
+};
+
+// No explicit viewport was ever set site-wide — on some mobile browsers that
+// leaves them guessing a desktop-width layout and rendering it zoomed in
+// rather than fit-to-screen.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({
