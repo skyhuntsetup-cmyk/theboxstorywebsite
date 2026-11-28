@@ -5,7 +5,7 @@ import { jsPDF } from "jspdf";
 import { motion } from "framer-motion";
 import {
   ShoppingBag, Plus, Minus, Trash2, Gift, Loader, MessageCircle, X, ArrowRight,
-  TreePine, Volume2, VolumeX, Camera, Sparkles,
+  TreePine, Volume2, VolumeX, Camera, Sparkles, Eye,
 } from "lucide-react";
 import {
   CHRISTMAS_PRODUCTS, CHRISTMAS_CATEGORIES, type ChristmasProduct,
@@ -112,6 +112,7 @@ export default function ChristmasCataloguePage() {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const [lightboxImage, setLightboxImage] = useState<{ src: string; alt: string } | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
@@ -133,6 +134,16 @@ export default function ChristmasCataloguePage() {
       }
     }
   }, []);
+
+  // Close the image lightbox on Escape, same pattern as the cart drawer.
+  useEffect(() => {
+    if (!lightboxImage) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLightboxImage(null);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [lightboxImage]);
 
   const toggleMusic = useCallback(() => {
     const audio = audioRef.current;
@@ -511,6 +522,14 @@ export default function ChristmasCataloguePage() {
                           <Camera className="w-3 h-3" />
                         </span>
                       )}
+                      <button
+                        onClick={() => setLightboxImage({ src: product.image, alt: product.name })}
+                        className="absolute bottom-3 right-3 w-8 h-8 rounded-full bg-white/90 shadow-sm flex items-center justify-center hover:bg-white transition-colors"
+                        style={{ color: XMAS_GREEN }}
+                        aria-label={`View full photo of ${product.name}`}
+                      >
+                        <Eye className="w-4 h-4" />
+                      </button>
                     </div>
                     <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
                       <div>
@@ -656,6 +675,30 @@ export default function ChristmasCataloguePage() {
               <p className="text-[12px] text-slate-400 text-center">Downloads your order as a PDF, then opens WhatsApp — attach the PDF there to send it to us.</p>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Image lightbox — opens the full photo over the page, closes on the
+          X, the backdrop, or Escape. */}
+      {lightboxImage && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center p-6 bg-black/80"
+          onClick={() => setLightboxImage(null)}
+        >
+          <button
+            onClick={() => setLightboxImage(null)}
+            className="absolute top-5 right-5 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors"
+            aria-label="Close"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={lightboxImage.src}
+            alt={lightboxImage.alt}
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-full max-h-full object-contain rounded-xl"
+          />
         </div>
       )}
     </div>
