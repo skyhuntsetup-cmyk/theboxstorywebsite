@@ -25,6 +25,7 @@ const navGroups: NavGroup[] = [
     label: "Shop",
     items: [
       { href: "/collections", label: "Pre-Curated Collections" },
+      { href: "/christmas", label: "🎄 Christmas Catalogue" },
       { href: "/collections/diwali", label: "Diwali Collection" },
       { href: "/build", label: "Build Your Own Box" },
       { href: "/store/quirky-stuff", label: "Quirky Stuff Store" },

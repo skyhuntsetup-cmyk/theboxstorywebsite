@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Loader, ChevronDown, Trash2, Building2, BookOpen } from "lucide-react";
+import { Loader, ChevronDown, Trash2, Building2, BookOpen, TreePine } from "lucide-react";
 import type { CatalogueLead } from "../../lib/types";
 
 const listContainer = { animate: { transition: { staggerChildren: 0.04 } } };
@@ -12,7 +12,7 @@ export default function LeadsTab() {
   const [leads, setLeads] = useState<CatalogueLead[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [filter, setFilter] = useState<"all" | "shop" | "corporate">("all");
+  const [filter, setFilter] = useState<"all" | "shop" | "corporate" | "christmas">("all");
 
   const fetchLeads = useCallback(async () => {
     const res = await fetch("/api/admin/catalogue-leads");
@@ -44,7 +44,7 @@ export default function LeadsTab() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <p className="text-xs text-teal-deep/60">Everyone who&apos;s browsed and shared a cart from /catalogue or the Corporate Quote Builder.</p>
         <div className="flex space-x-1 bg-teal-deep/5 p-1 rounded-xl">
-          {(["all", "shop", "corporate"] as const).map((f) => (
+          {(["all", "shop", "corporate", "christmas"] as const).map((f) => (
             <button
               key={f}
               onClick={() => setFilter(f)}
@@ -52,7 +52,7 @@ export default function LeadsTab() {
                 filter === f ? "bg-teal-deep text-white" : "text-teal-deep/60 hover:bg-teal-deep/5"
               }`}
             >
-              {f === "all" ? "All" : f === "shop" ? "Shop" : "Corporate"}
+              {f === "all" ? "All" : f === "shop" ? "Shop" : f === "corporate" ? "Corporate" : "Christmas"}
             </button>
           ))}
         </div>
@@ -75,10 +75,10 @@ export default function LeadsTab() {
                   >
                     <div className="flex items-center space-x-3">
                       <span className={`inline-flex items-center space-x-1 text-[11px] font-bold uppercase px-2 py-1 rounded-full ${
-                        lead.source === "corporate" ? "bg-saffron/10 text-saffron" : "bg-teal-deep/5 text-teal-deep/60"
+                        lead.source === "corporate" ? "bg-saffron/10 text-saffron" : lead.source === "christmas" ? "bg-red-50 text-red-700" : "bg-teal-deep/5 text-teal-deep/60"
                       }`}>
-                        {lead.source === "corporate" ? <Building2 className="w-3 h-3" /> : <BookOpen className="w-3 h-3" />}
-                        <span>{lead.source === "corporate" ? "Corporate" : "Shop"}</span>
+                        {lead.source === "corporate" ? <Building2 className="w-3 h-3" /> : lead.source === "christmas" ? <TreePine className="w-3 h-3" /> : <BookOpen className="w-3 h-3" />}
+                        <span>{lead.source === "corporate" ? "Corporate" : lead.source === "christmas" ? "Christmas" : "Shop"}</span>
                       </span>
                       <div className="text-xs">
                         <span className="font-bold text-teal-deep">{lead.name}</span>
