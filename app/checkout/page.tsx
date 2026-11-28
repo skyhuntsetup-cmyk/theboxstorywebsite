@@ -1,11 +1,43 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useGift, CartItem } from "../context/GiftContext";
 import { ShieldCheck, CreditCard, Send, MapPin, Sparkles, CheckCircle, ArrowRight } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import confetti from "canvas-confetti";
 import Link from "next/link";
+
+// Razorpay's checkout.js attaches a `Razorpay` constructor to `window` —
+// it's a third-party script, not an npm package, so there's no types
+// package for it. This is the minimal shape this file actually uses.
+interface RazorpayCheckoutOptions {
+  key: string;
+  amount: number;
+  currency: string;
+  order_id: string;
+  name: string;
+  description?: string;
+  prefill?: { name?: string; email?: string; contact?: string };
+  theme?: { color?: string };
+  handler: (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => void;
+  modal?: { ondismiss?: () => void };
+}
+declare global {
+  interface Window {
+    Razorpay: new (options: RazorpayCheckoutOptions) => { open: () => void };
+  }
+}
+
+function loadRazorpayScript(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (typeof window !== "undefined" && window.Razorpay) return resolve(true);
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
 
 export default function Checkout() {
   const { cartItems, clearCart } = useGift();
@@ -42,6 +74,12 @@ export default function Checkout() {
   const subtotal = cartItems.reduce((acc: number, item: CartItem) => acc + item.price * item.quantity, 0);
   const checkoutTotal = recipientSelects && deliveryMode === "magical" ? budgetTier : subtotal;
 
+  // Preload the Razorpay script so it's already there by the time the
+  // customer hits "Confirm & Place Order" instead of waiting on it then.
+  useEffect(() => {
+    loadRazorpayScript();
+  }, []);
+
   const triggerConfetti = () => {
     const duration = 3 * 1000;
     const end = Date.now() + duration;
@@ -73,12 +111,16 @@ export default function Checkout() {
     setIsProcessingPayment(true);
     setPaymentStep("authorizing");
 
+    const customerName = deliveryMode === "physical" ? `${shippingInfo.firstName} ${shippingInfo.lastName}` : null;
+    const customerPhone = deliveryMode === "physical" ? shippingInfo.phone : null;
+    const customerEmail = deliveryMode === "physical" ? shippingInfo.email : null;
+
     const payload = {
       deliveryMode,
       subtotal: checkoutTotal,
-      customerName: deliveryMode === "physical" ? `${shippingInfo.firstName} ${shippingInfo.lastName}` : null,
-      customerPhone: deliveryMode === "physical" ? shippingInfo.phone : null,
-      customerEmail: deliveryMode === "physical" ? shippingInfo.email : null,
+      customerName,
+      customerPhone,
+      customerEmail,
       shippingAddress: deliveryMode === "physical" ? shippingInfo : null,
       magicalLinkDetails: deliveryMode === "magical" ? {
         ...magicalInfo,
@@ -98,29 +140,81 @@ export default function Checkout() {
     };
 
     try {
-      const response = await fetch("/api/checkout", {
+      // Step 1: record the order as "pending" and open a Razorpay order
+      // against it.
+      const createRes = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-
-      const data = await response.json();
-
-      if (response.ok && data.success) {
-        setCreatedOrderId(data.order.id);
-        setPlacedGiftMessages(cartItems.map((item) => item.giftMessage).filter((m): m is string => Boolean(m)));
-        setPaymentStep("success");
-        setPaymentSuccess(true);
+      const createData = await createRes.json();
+      if (!createRes.ok || !createData.success) {
+        alert("Could Not Start Payment: " + (createData.error || "Please try again."));
         setIsProcessingPayment(false);
-        triggerConfetti();
-        clearCart();
-      } else {
-        alert("Transaction Failed: " + (data.error || "Please review connection settings."));
-        setIsProcessingPayment(false);
+        setPaymentStep("none");
+        return;
       }
+
+      const scriptLoaded = await loadRazorpayScript();
+      if (!scriptLoaded || typeof window === "undefined" || !window.Razorpay) {
+        alert("Could not load the payment widget. Check your connection and try again.");
+        setIsProcessingPayment(false);
+        setPaymentStep("none");
+        return;
+      }
+
+      // Step 2: open the Razorpay widget. Its `handler` only fires on a
+      // successful payment — we verify that server-side before treating the
+      // order as paid.
+      const razorpay = new window.Razorpay({
+        key: createData.keyId,
+        amount: createData.amount,
+        currency: createData.currency,
+        order_id: createData.razorpayOrderId,
+        name: "The Box Story",
+        description: "Gift order",
+        prefill: {
+          name: customerName || undefined,
+          email: customerEmail || undefined,
+          contact: customerPhone || undefined,
+        },
+        theme: { color: "#042F2E" },
+        handler: async (response) => {
+          try {
+            const verifyRes = await fetch("/api/checkout/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(response),
+            });
+            const verifyData = await verifyRes.json();
+            if (verifyRes.ok && verifyData.success) {
+              setCreatedOrderId(verifyData.order.id);
+              setPlacedGiftMessages(cartItems.map((item) => item.giftMessage).filter((m): m is string => Boolean(m)));
+              setPaymentStep("success");
+              setPaymentSuccess(true);
+              triggerConfetti();
+              clearCart();
+            } else {
+              alert("Payment Verification Failed: " + (verifyData.error || "Please contact us with your payment ID before retrying."));
+            }
+          } catch (err) {
+            alert("Network Error while confirming payment: " + (err instanceof Error ? err.message : String(err)));
+          } finally {
+            setIsProcessingPayment(false);
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            setIsProcessingPayment(false);
+            setPaymentStep("none");
+          },
+        },
+      });
+      razorpay.open();
     } catch (err) {
       alert("Network Error: " + (err instanceof Error ? err.message : String(err)));
       setIsProcessingPayment(false);
+      setPaymentStep("none");
     }
   };
 
@@ -144,7 +238,7 @@ export default function Checkout() {
               Celebrate the Moment!
             </h1>
             <p className="text-xs text-teal-deep/75 max-w-sm mx-auto leading-relaxed text-center">
-              Your order has been recorded. Our team will reach out on WhatsApp or phone shortly to confirm payment and delivery details.
+              Payment received — your order is confirmed. Our team will reach out on WhatsApp shortly with delivery details.
               {deliveryMode === "magical" ? (
                 <span> We have generated your <strong>Magical Gift Link</strong>. You can send it to your recipient to let them claim their package.</span>
               ) : (
@@ -493,15 +587,15 @@ export default function Checkout() {
               <button
                 type="submit"
                 disabled={isProcessingPayment}
-                className="w-full flex items-center justify-center space-x-2 py-4 bg-white hover:bg-gold-light text-teal-deep rounded-xl font-bold text-sm shadow-md hover:shadow-lg transition-all"
+                className="w-full flex items-center justify-center space-x-2 py-4 bg-white hover:bg-gold-light text-teal-deep rounded-xl font-bold text-sm shadow-md hover:shadow-lg transition-all disabled:opacity-60"
               >
                 <ShieldCheck className="w-4 h-4 text-teal-deep" />
-                <span>Confirm &amp; Place Order</span>
+                <span>Pay ₹{checkoutTotal} Securely</span>
               </button>
 
               <div className="flex items-center justify-center space-x-1.5 text-[12px] text-white/50">
                 <CreditCard className="w-3.5 h-3.5" />
-                <span>We&apos;ll call or WhatsApp you to confirm payment</span>
+                <span>Secured by Razorpay — cards, UPI, netbanking &amp; wallets</span>
               </div>
             </div>
           </div>

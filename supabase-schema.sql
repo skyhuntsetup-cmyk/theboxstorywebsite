@@ -32,14 +32,23 @@ CREATE TABLE IF NOT EXISTS public.orders (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL,
     delivery_mode TEXT NOT NULL CHECK (delivery_mode IN ('physical', 'magical')),
     subtotal NUMERIC NOT NULL,
-    status TEXT NOT NULL DEFAULT 'paid' CHECK (status IN ('pending', 'paid', 'shipped', 'claimed')),
+    -- Default is 'pending' now, not 'paid': /api/checkout inserts the row
+    -- before payment, and /api/checkout/verify or /api/webhooks/razorpay
+    -- flips it to 'paid' once Razorpay actually confirms the money moved.
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'shipped', 'claimed')),
     customer_name TEXT,
     customer_phone TEXT,
     customer_email TEXT,
     shipping_address JSONB,
     magical_link_details JSONB,
-    items JSONB NOT NULL
+    items JSONB NOT NULL,
+    razorpay_order_id TEXT,
+    razorpay_payment_id TEXT
 );
+
+-- One Razorpay order should only ever back one DB order row — guards
+-- against a client retry creating a duplicate.
+CREATE UNIQUE INDEX IF NOT EXISTS orders_razorpay_order_id_key ON public.orders (razorpay_order_id) WHERE razorpay_order_id IS NOT NULL;
 
 -- Enable RLS
 ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;

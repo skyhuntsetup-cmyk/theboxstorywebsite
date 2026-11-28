@@ -48,6 +48,8 @@ export interface Order {
   shipping_address: ShippingAddress | null;
   magical_link_details: MagicalLinkDetails | null;
   items: OrderItem[];
+  razorpay_order_id: string | null;
+  razorpay_payment_id: string | null;
 }
 
 export interface Inquiry {
@@ -169,7 +171,7 @@ export interface CatalogueLead {
   status: "browsing" | "shared";
   company: string | null;
   email: string | null;
-  source: "shop" | "corporate";
+  source: "shop" | "corporate" | "christmas";
 }
 
 export interface CustomFieldDef {
