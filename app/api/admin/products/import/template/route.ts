@@ -5,8 +5,9 @@ import { getSupabaseAdmin } from "../../../../../../lib/supabaseAdmin";
 const HEADERS = [
   "ID (optional)", "Name*", "Price*", "Cost Price", "Description",
   "Image URL", "Badge", "Stock Quantity", "Category 1", "Category 2", "Category 3",
+  "Variant Label (optional)", "Variant Options (comma-separated)",
 ];
-const COLUMN_WIDTHS = [16, 30, 10, 12, 42, 32, 16, 14, 20, 20, 20];
+const COLUMN_WIDTHS = [16, 30, 10, 12, 42, 32, 16, 14, 20, 20, 20, 20, 40];
 const TEMPLATE_ROWS = 300;
 
 // Excel worksheet names can't exceed 31 chars or contain \ / ? * [ ]
@@ -39,7 +40,10 @@ export async function GET() {
       ["• Category 1/2/3 — pick from the dropdown; a product can have up to 3."],
       ["• A product can only be added to the store whose tab you put it on. To list it in more than"],
       ["  one store, add it again on that store's tab (it'll get its own row/ID there)."],
-      ["• Custom Gifts: personalization fields (engraving, name, etc.) aren't set here — add those"],
+      ["• Variant Options — a comma-separated list (e.g. \"Red, Blue, Green\" or \"Small, Medium, Large\")"],
+      ["  turns into a dropdown the customer picks from at \"Add to Bag\". Variant Label names that"],
+      ["  dropdown on the page (e.g. \"Color\", \"Size\") — leave it blank and it's just \"Choose an Option\"."],
+      ["• Free-text personalization (engraving, a name to print, etc.) isn't set here — add that"],
       ["  afterward by editing the product in the admin."],
     ]);
     instructions.getRow(1).font = { bold: true, size: 14 };

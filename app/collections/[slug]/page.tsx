@@ -130,6 +130,7 @@ export default function CategoryPage() {
                   description: product.description || "",
                   badge: product.badge || undefined,
                   stock_quantity: product.stock_quantity,
+                  personalization_fields: product.personalization_fields,
                 }}
               />
             ))}

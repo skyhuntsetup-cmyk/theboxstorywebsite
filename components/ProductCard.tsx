@@ -1,9 +1,11 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { useGift } from "../app/context/GiftContext";
+import { PersonalizationModal } from "./PersonalizationModal";
 import { ShoppingBag } from "lucide-react";
 import { motion } from "framer-motion";
+import type { CustomFieldDef } from "../lib/types";
 
 interface ProductCardProps {
   product: {
@@ -14,12 +16,26 @@ interface ProductCardProps {
     description: string;
     badge?: string;
     stock_quantity?: number | null;
+    personalization_fields?: CustomFieldDef[];
   };
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const { addToCart } = useGift();
   const isOutOfStock = product.stock_quantity === 0;
+  const [isPersonalizing, setIsPersonalizing] = useState(false);
+
+  // Variant dropdowns ride the same personalization_fields mechanism as
+  // Custom Gifts' engraving/name fields — any product with one or more
+  // fields (dropdown or free-text) gets asked at "Add to Bag" instead of
+  // going straight into the cart.
+  const handleAddToBag = () => {
+    if (product.personalization_fields?.length) {
+      setIsPersonalizing(true);
+      return;
+    }
+    addToCart(product);
+  };
 
   return (
     <motion.div
@@ -57,7 +73,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         {!isOutOfStock && (
           <div className="absolute inset-0 bg-teal-deep/15 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center space-x-3">
             <button
-              onClick={() => addToCart(product)}
+              onClick={handleAddToBag}
               className="p-3 bg-white text-teal-deep hover:bg-rani-pink hover:text-[#FAF4E8] rounded-full shadow-lg transform translate-y-4 group-hover:translate-y-0 transition-all duration-300"
               title="Add to Bag"
               aria-label={`Quick add ${product.name} to Cart`}
@@ -85,7 +101,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           </span>
 
           <button
-            onClick={() => addToCart(product)}
+            onClick={handleAddToBag}
             disabled={isOutOfStock}
             className="inline-flex items-center space-x-1 px-4 py-2 bg-teal-deep hover:bg-rani-pink text-[#FAF4E8] hover:text-[#FAF4E8] text-xs font-bold rounded-full transition-all duration-200 shadow-sm hover:shadow-md transform hover:scale-105 disabled:opacity-40 disabled:hover:scale-100 disabled:hover:bg-teal-deep"
             aria-label={isOutOfStock ? `${product.name} is sold out` : `Add ${product.name} to Bag`}
@@ -95,6 +111,19 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           </button>
         </div>
       </div>
+
+      {isPersonalizing && product.personalization_fields && (
+        <PersonalizationModal
+          productName={product.name}
+          productImage={product.image}
+          fields={product.personalization_fields}
+          onClose={() => setIsPersonalizing(false)}
+          onConfirm={(answers) => {
+            addToCart({ ...product, personalization: answers });
+            setIsPersonalizing(false);
+          }}
+        />
+      )}
     </motion.div>
   );
 };

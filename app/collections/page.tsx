@@ -302,6 +302,7 @@ export default function Collections() {
                           description: product.description || "",
                           badge: product.badge || undefined,
                           stock_quantity: product.stock_quantity,
+                          personalization_fields: product.personalization_fields,
                         }} />
                       </motion.div>
                     ))

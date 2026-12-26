@@ -91,6 +91,27 @@ export async function POST(req: NextRequest) {
           .map((catName) => categoriesByName.get(catName.toLowerCase()))
           .filter((catId): catId is string => Boolean(catId));
 
+        // Variant Options (col 13) becomes a single dropdown personalization
+        // field — asked at "Add to Bag" the same way engraving text is,
+        // just a pick-one-of-these instead of free text. Variant Label
+        // (col 12) names it on the storefront ("Size", "Design", "Color");
+        // left blank, it falls back to "Choose an Option".
+        const variantLabel = cellText(row, 12);
+        const variantOptionsText = cellText(row, 13);
+        const variantOptions = variantOptionsText
+          .split(",")
+          .map((o) => o.trim())
+          .filter(Boolean);
+        const personalizationFields = variantOptions.length > 0
+          ? [{
+              key: "variant",
+              label: variantLabel || "Choose an Option",
+              type: "dropdown" as const,
+              options: variantOptions,
+              required: true,
+            }]
+          : [];
+
         const { error: insertError } = await supabase.from("products").insert([{
           id,
           name,
@@ -100,7 +121,7 @@ export async function POST(req: NextRequest) {
           badge: badge || null,
           stock_quantity: stockText === "" ? null : Number(stockText),
           cost_price: costPriceText === "" ? null : Number(costPriceText),
-          personalization_fields: [],
+          personalization_fields: personalizationFields,
         }]);
         if (insertError) {
           skipped.push({ sheet: sheet.name, row: r, reason: insertError.message });
