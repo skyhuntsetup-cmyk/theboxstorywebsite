@@ -46,6 +46,18 @@ CREATE TABLE IF NOT EXISTS public.orders (
     razorpay_payment_id TEXT
 );
 
+-- The CREATE TABLE above is a no-op on an `orders` table that already
+-- existed before Razorpay support was added (true for the live site) —
+-- `IF NOT EXISTS` skips the whole statement, column list included. These
+-- explicit ALTERs are what actually apply the Razorpay-era changes to an
+-- existing table; they're harmless no-ops on a table freshly created by
+-- the statement above.
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS razorpay_order_id TEXT;
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS razorpay_payment_id TEXT;
+ALTER TABLE public.orders ALTER COLUMN status SET DEFAULT 'pending';
+ALTER TABLE public.orders DROP CONSTRAINT IF EXISTS orders_status_check;
+ALTER TABLE public.orders ADD CONSTRAINT orders_status_check CHECK (status IN ('pending', 'paid', 'shipped', 'claimed'));
+
 -- One Razorpay order should only ever back one DB order row — guards
 -- against a client retry creating a duplicate.
 CREATE UNIQUE INDEX IF NOT EXISTS orders_razorpay_order_id_key ON public.orders (razorpay_order_id) WHERE razorpay_order_id IS NOT NULL;
