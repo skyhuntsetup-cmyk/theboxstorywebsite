@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { supabase } from "../../lib/supabase";
 import { PersonalizationModal } from "../../components/PersonalizationModal";
 import { useGift } from "../context/GiftContext";
@@ -127,6 +128,9 @@ export default function CustomGiftsPage() {
                           <span>Personalizable</span>
                         </span>
                       )}
+                      <Link href={`/products/${product.id}`} className="block text-[11px] font-bold text-rani-pink hover:underline mt-1">
+                        View Details →
+                      </Link>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="font-heading text-base font-extrabold text-teal-deep">₹{product.price}</span>

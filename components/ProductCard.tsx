@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useGift } from "../app/context/GiftContext";
 import { PersonalizationModal } from "./PersonalizationModal";
-import { ShoppingBag } from "lucide-react";
+import { ShoppingBag, Eye } from "lucide-react";
 import { motion } from "framer-motion";
 import type { CustomFieldDef } from "../lib/types";
 
@@ -47,7 +48,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       className="group bg-white rounded-3xl overflow-hidden border border-teal-deep/5 shadow-[0_10px_35px_rgba(4,47,46,0.03)] hover:shadow-[0_20px_45px_rgba(209,18,106,0.08)] hover:border-rani-pink/15 transition-all duration-300 relative flex flex-col h-full"
     >
       {/* Product Image Area */}
-      <div className="relative aspect-[4/5] bg-teal-deep/5 overflow-hidden flex items-center justify-center border-b border-teal-deep/5">
+      <Link href={`/products/${product.id}`} className="relative aspect-[4/5] bg-teal-deep/5 overflow-hidden flex items-center justify-center border-b border-teal-deep/5">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={product.image}
@@ -70,29 +71,40 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         ) : null}
 
         {/* Quick Interaction Overlay */}
-        {!isOutOfStock && (
-          <div className="absolute inset-0 bg-teal-deep/15 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center space-x-3">
+        <div className="absolute inset-0 bg-teal-deep/15 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center space-x-3">
+          {!isOutOfStock && (
             <button
-              onClick={handleAddToBag}
+              onClick={(e) => { e.preventDefault(); handleAddToBag(); }}
               className="p-3 bg-white text-teal-deep hover:bg-rani-pink hover:text-[#FAF4E8] rounded-full shadow-lg transform translate-y-4 group-hover:translate-y-0 transition-all duration-300"
               title="Add to Bag"
               aria-label={`Quick add ${product.name} to Cart`}
             >
               <ShoppingBag className="w-5 h-5" />
             </button>
-          </div>
-        )}
-      </div>
+          )}
+          <span
+            className="p-3 bg-white text-teal-deep hover:bg-rani-pink hover:text-[#FAF4E8] rounded-full shadow-lg transform translate-y-4 group-hover:translate-y-0 transition-all duration-300"
+            title="View Details"
+          >
+            <Eye className="w-5 h-5" />
+          </span>
+        </div>
+      </Link>
 
       {/* Product Information */}
       <div className="p-5 flex-1 flex flex-col justify-between">
         <div className="space-y-1.5">
-          <h3 className="font-heading text-lg font-bold text-teal-deep line-clamp-1 group-hover:text-rani-pink transition-colors">
-            {product.name}
-          </h3>
+          <Link href={`/products/${product.id}`}>
+            <h3 className="font-heading text-lg font-bold text-teal-deep line-clamp-1 group-hover:text-rani-pink transition-colors">
+              {product.name}
+            </h3>
+          </Link>
           <p className="text-xs text-teal-deep/60 line-clamp-2 min-h-[32px]">
             {product.description}
           </p>
+          <Link href={`/products/${product.id}`} className="inline-block text-[11px] font-bold text-rani-pink hover:underline">
+            View Details →
+          </Link>
         </div>
 
         <div className="flex items-center justify-between pt-4 mt-auto">
