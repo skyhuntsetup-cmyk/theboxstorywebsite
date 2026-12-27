@@ -130,7 +130,7 @@ export default function ProductDetailPage() {
             <img
               src={product.image || "https://images.unsplash.com/photo-1549465220-1a8b9238cd48?w=800&auto=format&fit=crop&q=80"}
               alt={product.name}
-              className={`w-full h-full object-cover ${isOutOfStock ? "grayscale opacity-60" : ""}`}
+              className="w-full h-full object-cover"
             />
           </div>
 

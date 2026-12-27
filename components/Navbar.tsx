@@ -2,9 +2,9 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useGift } from "../app/context/GiftContext";
-import { ShoppingBag, Sparkles, ChevronDown, Menu, X } from "lucide-react";
+import { ShoppingBag, Sparkles, ChevronDown, Menu, X, Search } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 interface NavItem {
@@ -104,9 +104,21 @@ function NavDropdown({ group, pathname }: { group: NavGroup; pathname: string })
 
 export const Navbar = () => {
   const pathname = usePathname();
+  const router = useRouter();
   const { cartItems, setCartOpen } = useGift();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const submitSearch = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const q = searchQuery.trim();
+    if (!q) return;
+    router.push(`/search?q=${encodeURIComponent(q)}`);
+    setIsSearchOpen(false);
+    setIsMobileMenuOpen(false);
+  };
 
   const totalItems = cartItems.reduce((acc, item) => acc + item.quantity, 0);
 
@@ -160,6 +172,40 @@ export const Navbar = () => {
 
         {/* Right Actions */}
         <div className="flex items-center space-x-2 sm:space-x-4">
+          {/* Search */}
+          <div className="hidden sm:flex items-center">
+            <AnimatePresence>
+              {isSearchOpen && (
+                <motion.form
+                  onSubmit={submitSearch}
+                  initial={{ width: 0, opacity: 0 }}
+                  animate={{ width: 200, opacity: 1 }}
+                  exit={{ width: 0, opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="overflow-hidden"
+                >
+                  <input
+                    autoFocus
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onBlur={() => { if (!searchQuery) setIsSearchOpen(false); }}
+                    placeholder="Search products..."
+                    aria-label="Search products"
+                    className="w-full px-3 py-1.5 text-sm rounded-full border border-[#042F2E]/15 bg-white/70 text-teal-deep placeholder:text-teal-deep/40 focus:outline-none focus:ring-2 focus:ring-rani-pink/30"
+                  />
+                </motion.form>
+              )}
+            </AnimatePresence>
+            <button
+              onClick={() => (isSearchOpen ? submitSearch() : setIsSearchOpen(true))}
+              className="p-2.5 rounded-full hover:bg-teal-deep/5 transition-all text-teal-deep"
+              aria-label="Search products"
+            >
+              <Search className="w-5 h-5" />
+            </button>
+          </div>
+
           <Link
             href="/gift-genie"
             className="hidden sm:flex items-center space-x-1.5 text-xs font-semibold px-4 py-2 border border-saffron/30 hover:border-saffron bg-[#FAF4E8] text-saffron rounded-full transition-all duration-300 shadow-sm hover:shadow-md"
@@ -212,6 +258,19 @@ export const Navbar = () => {
             transition={{ duration: 0.2 }}
             className="md:hidden mt-2 bg-[#FAF4E8] border border-[#042F2E]/10 rounded-3xl shadow-lg overflow-hidden"
           >
+            <form onSubmit={submitSearch} className="px-5 pt-4 pb-2">
+              <div className="relative">
+                <Search className="w-4 h-4 text-teal-deep/40 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search products..."
+                  aria-label="Search products"
+                  className="w-full pl-9 pr-3 py-2 text-sm rounded-full border border-[#042F2E]/15 bg-white text-teal-deep placeholder:text-teal-deep/40 focus:outline-none focus:ring-2 focus:ring-rani-pink/30"
+                />
+              </div>
+            </form>
             {navGroups.map((group) => (
               <div key={group.label} className="border-b border-[#042F2E]/5 last:border-0">
                 <span className="block px-5 pt-4 pb-1 text-[12px] font-black uppercase tracking-widest text-teal-deep/40">

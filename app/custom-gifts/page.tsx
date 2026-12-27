@@ -115,7 +115,7 @@ export default function CustomGiftsPage() {
                     <img
                       src={product.image || "https://images.unsplash.com/photo-1549465220-1a8b9238cd48?w=500&auto=format&fit=crop&q=80"}
                       alt={product.name}
-                      className={`w-full h-full object-cover ${isOutOfStock ? "grayscale opacity-60" : ""}`}
+                      className="w-full h-full object-cover"
                     />
                   </div>
                   <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
