@@ -132,8 +132,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           productImage={product.image}
           fields={product.personalization_fields}
           onClose={() => setIsPersonalizing(false)}
-          onConfirm={(answers) => {
-            addToCart({ ...product, personalization: answers });
+          onConfirm={(answers, priceOverride) => {
+            addToCart({ ...product, price: priceOverride ?? product.price, personalization: answers });
             setIsPersonalizing(false);
           }}
         />

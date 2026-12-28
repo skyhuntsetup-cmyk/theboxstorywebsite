@@ -209,11 +209,11 @@ export default function ProductDetailPage() {
           productImage={product.image || undefined}
           fields={product.personalization_fields}
           onClose={() => setIsPersonalizing(false)}
-          onConfirm={(answers) => {
+          onConfirm={(answers, priceOverride) => {
             addToCart({
               id: product.id,
               name: product.name,
-              price: product.price,
+              price: priceOverride ?? product.price,
               image: product.image || "",
               description: product.description || "",
               personalization: answers,

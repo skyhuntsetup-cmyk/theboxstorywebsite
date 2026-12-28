@@ -158,11 +158,11 @@ export default function CustomGiftsPage() {
           productImage={personalizingProduct.image || undefined}
           fields={personalizingProduct.personalization_fields}
           onClose={() => setPersonalizingProduct(null)}
-          onConfirm={(answers) => {
+          onConfirm={(answers, priceOverride) => {
             addToCart({
               id: personalizingProduct.id,
               name: personalizingProduct.name,
-              price: personalizingProduct.price,
+              price: priceOverride ?? personalizingProduct.price,
               image: personalizingProduct.image || "",
               description: personalizingProduct.description || "",
               personalization: answers,

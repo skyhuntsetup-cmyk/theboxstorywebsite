@@ -9,7 +9,8 @@ export interface OrderItem {
   isCustomBox?: boolean;
   boxItems?: { id: string; name: string; price: number; image: string }[];
   giftMessage?: string;
-  personalization?: Record<string, string>;
+  /** Answers to the product's personalization_fields — a "photo" field's answer is a URL or array of URLs. */
+  personalization?: Record<string, string | string[]>;
 }
 
 export interface ShippingAddress {
@@ -178,11 +179,21 @@ export interface CatalogueLead {
   source: "shop" | "corporate" | "christmas";
 }
 
+/** One priced option of a "variant" field, e.g. a frame size with its own price. */
+export interface VariantOption {
+  label: string;
+  price: number;
+  stock?: number | null;
+}
+
 export interface CustomFieldDef {
   key: string;
   label: string;
-  type: "text" | "dropdown";
-  options?: string[];
+  /** "variant" options carry their own price (replaces the product's base price when selected); "photo" lets the shopper upload their own image(s). */
+  type: "text" | "dropdown" | "photo" | "variant";
+  options?: string[]; // "dropdown"
+  variantOptions?: VariantOption[]; // "variant"
+  allowMultiplePhotos?: boolean; // "photo"
   required: boolean;
 }
 

@@ -12,7 +12,7 @@ export interface CartItem {
   isCustomBox?: boolean;
   boxItems?: { id: string; name: string; price: number; image: string }[];
   giftMessage?: string;
-  personalization?: Record<string, string>;
+  personalization?: Record<string, string | string[]>;
 }
 
 export interface BoxItem {

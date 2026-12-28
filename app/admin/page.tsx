@@ -15,6 +15,7 @@ import StoresTab from "./StoresTab";
 import BillingTab from "./BillingTab";
 import BulkImportPanel from "./BulkImportPanel";
 import ProductImageFields from "./ProductImageFields";
+import PersonalizationFieldsEditor from "./PersonalizationFieldsEditor";
 import CustomersTab from "./CustomersTab";
 import LeadsTab from "./LeadsTab";
 import CatalogsTab from "./CatalogsTab";
@@ -1040,9 +1041,27 @@ export default function AdminDashboard() {
                                   <span className="block text-[11px] italic text-rani-pink/80 pl-1">&quot;{item.giftMessage}&quot;</span>
                                 )}
                                 {item.personalization && Object.keys(item.personalization).length > 0 && (
-                                  <span className="block text-[11px] text-saffron pl-1">
-                                    {Object.entries(item.personalization).map(([k, v]) => `${k}: ${v}`).join(" · ")}
-                                  </span>
+                                  <div className="pl-1 space-y-1">
+                                    {Object.entries(item.personalization).map(([k, v]) => {
+                                      const urls = Array.isArray(v) ? v : typeof v === "string" && v.startsWith("http") ? [v] : null;
+                                      if (urls) {
+                                        return (
+                                          <div key={k} className="flex items-center flex-wrap gap-1">
+                                            <span className="text-[11px] text-saffron font-bold">{k}:</span>
+                                            {urls.map((url) => (
+                                              <a key={url} href={url} target="_blank" rel="noopener noreferrer">
+                                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                <img src={url} alt={k} className="w-8 h-8 object-cover rounded border border-teal-deep/10 hover:border-rani-pink" />
+                                              </a>
+                                            ))}
+                                          </div>
+                                        );
+                                      }
+                                      return (
+                                        <span key={k} className="block text-[11px] text-saffron">{k}: {v}</span>
+                                      );
+                                    })}
+                                  </div>
                                 )}
                               </div>
                             ))}
@@ -1274,61 +1293,10 @@ export default function AdminDashboard() {
                       })}
                     </div>
                   </div>
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <label className="text-[12px] font-bold text-teal-deep/60">Personalization fields — for Custom Gifts; asked at Add to Bag (engraving text, name, etc.)</label>
-                      <button type="button" onClick={() => setNewProduct({
-                        ...newProduct,
-                        personalization_fields: [...newProduct.personalization_fields, { key: "", label: "", type: "text", required: false }],
-                      })} className="text-[12px] font-bold text-teal-deep flex items-center space-x-1 flex-shrink-0">
-                        <Plus className="w-3 h-3" /><span>Add Field</span>
-                      </button>
-                    </div>
-                    {newProduct.personalization_fields.map((field, idx) => (
-                      <div key={idx} className="bg-white border border-teal-deep/10 rounded-xl p-3 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                        <input value={field.label} onChange={(e) => {
-                          const fields = [...newProduct.personalization_fields];
-                          fields[idx] = { ...fields[idx], label: e.target.value, key: e.target.value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "_").replace(/(^_|_$)/g, "") || `field_${idx}` };
-                          setNewProduct({ ...newProduct, personalization_fields: fields });
-                        }} placeholder="Field label, e.g. Engraving Text"
-                          className="sm:col-span-6 bg-slate-50 border border-teal-deep/10 rounded-lg px-3 py-2 text-xs focus:outline-none" />
-                        <select value={field.type} onChange={(e) => {
-                          const fields = [...newProduct.personalization_fields];
-                          fields[idx] = { ...fields[idx], type: e.target.value as "text" | "dropdown" };
-                          setNewProduct({ ...newProduct, personalization_fields: fields });
-                        }} className="sm:col-span-3 bg-slate-50 border border-teal-deep/10 rounded-lg px-2 py-2 text-xs focus:outline-none">
-                          <option value="text">Text</option>
-                          <option value="dropdown">Dropdown</option>
-                        </select>
-                        <label className="sm:col-span-2 flex items-center space-x-1 text-[12px] text-teal-deep/60">
-                          <input type="checkbox" checked={field.required} onChange={(e) => {
-                            const fields = [...newProduct.personalization_fields];
-                            fields[idx] = { ...fields[idx], required: e.target.checked };
-                            setNewProduct({ ...newProduct, personalization_fields: fields });
-                          }} />
-                          <span>Required</span>
-                        </label>
-                        <button type="button" onClick={() => setNewProduct({
-                          ...newProduct,
-                          personalization_fields: newProduct.personalization_fields.filter((_, i) => i !== idx),
-                        })} className="sm:col-span-1 text-teal-deep/30 hover:text-rani-pink justify-self-end">
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                        {field.type === "dropdown" && (
-                          <input
-                            value={(field.options || []).join(", ")}
-                            onChange={(e) => {
-                              const fields = [...newProduct.personalization_fields];
-                              fields[idx] = { ...fields[idx], options: e.target.value.split(",").map(s => s.trim()) };
-                              setNewProduct({ ...newProduct, personalization_fields: fields });
-                            }}
-                            placeholder="Options, comma separated"
-                            className="sm:col-span-12 bg-slate-50 border border-teal-deep/10 rounded-lg px-3 py-2 text-xs focus:outline-none"
-                          />
-                        )}
-                      </div>
-                    ))}
-                  </div>
+                  <PersonalizationFieldsEditor
+                    fields={newProduct.personalization_fields}
+                    onChange={(personalization_fields) => setNewProduct({ ...newProduct, personalization_fields })}
+                  />
                   <button type="submit" disabled={isSavingProduct}
                     className="px-6 py-2.5 bg-teal-deep hover:bg-teal-deep/90 text-white rounded-xl font-bold text-xs uppercase tracking-wider shadow-sm transition-all disabled:opacity-60">
                     {isSavingProduct ? "Saving..." : "Create Product"}
@@ -1522,61 +1490,10 @@ export default function AdminDashboard() {
                                     })}
                                   </div>
                                 </div>
-                                <div className="space-y-2">
-                                  <div className="flex items-center justify-between">
-                                    <label className="text-[12px] font-bold text-teal-deep/60">Personalization fields</label>
-                                    <button type="button" onClick={() => setEditingProduct({
-                                      ...editingProduct,
-                                      personalization_fields: [...editingProduct.personalization_fields, { key: "", label: "", type: "text", required: false }],
-                                    })} className="text-[12px] font-bold text-teal-deep flex items-center space-x-1 flex-shrink-0">
-                                      <Plus className="w-3 h-3" /><span>Add Field</span>
-                                    </button>
-                                  </div>
-                                  {editingProduct.personalization_fields.map((field, idx) => (
-                                    <div key={idx} className="bg-white border border-teal-deep/10 rounded-xl p-3 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                                      <input value={field.label} onChange={(e) => {
-                                        const fields = [...editingProduct.personalization_fields];
-                                        fields[idx] = { ...fields[idx], label: e.target.value, key: e.target.value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "_").replace(/(^_|_$)/g, "") || `field_${idx}` };
-                                        setEditingProduct({ ...editingProduct, personalization_fields: fields });
-                                      }} placeholder="Field label"
-                                        className="sm:col-span-6 bg-slate-50 border border-teal-deep/10 rounded-lg px-3 py-2 text-xs focus:outline-none" />
-                                      <select value={field.type} onChange={(e) => {
-                                        const fields = [...editingProduct.personalization_fields];
-                                        fields[idx] = { ...fields[idx], type: e.target.value as "text" | "dropdown" };
-                                        setEditingProduct({ ...editingProduct, personalization_fields: fields });
-                                      }} className="sm:col-span-3 bg-slate-50 border border-teal-deep/10 rounded-lg px-2 py-2 text-xs focus:outline-none">
-                                        <option value="text">Text</option>
-                                        <option value="dropdown">Dropdown</option>
-                                      </select>
-                                      <label className="sm:col-span-2 flex items-center space-x-1 text-[12px] text-teal-deep/60">
-                                        <input type="checkbox" checked={field.required} onChange={(e) => {
-                                          const fields = [...editingProduct.personalization_fields];
-                                          fields[idx] = { ...fields[idx], required: e.target.checked };
-                                          setEditingProduct({ ...editingProduct, personalization_fields: fields });
-                                        }} />
-                                        <span>Required</span>
-                                      </label>
-                                      <button type="button" onClick={() => setEditingProduct({
-                                        ...editingProduct,
-                                        personalization_fields: editingProduct.personalization_fields.filter((_, i) => i !== idx),
-                                      })} className="sm:col-span-1 text-teal-deep/30 hover:text-rani-pink justify-self-end">
-                                        <Trash2 className="w-4 h-4" />
-                                      </button>
-                                      {field.type === "dropdown" && (
-                                        <input
-                                          value={(field.options || []).join(", ")}
-                                          onChange={(e) => {
-                                            const fields = [...editingProduct.personalization_fields];
-                                            fields[idx] = { ...fields[idx], options: e.target.value.split(",").map(s => s.trim()) };
-                                            setEditingProduct({ ...editingProduct, personalization_fields: fields });
-                                          }}
-                                          placeholder="Options, comma separated"
-                                          className="sm:col-span-12 bg-slate-50 border border-teal-deep/10 rounded-lg px-3 py-2 text-xs focus:outline-none"
-                                        />
-                                      )}
-                                    </div>
-                                  ))}
-                                </div>
+                                <PersonalizationFieldsEditor
+                                  fields={editingProduct.personalization_fields}
+                                  onChange={(personalization_fields) => setEditingProduct({ ...editingProduct, personalization_fields })}
+                                />
                                 <div className="flex space-x-2">
                                   <button type="submit" disabled={isSavingProduct}
                                     className="px-5 py-2 bg-teal-deep hover:bg-teal-deep/90 text-white rounded-xl font-bold text-xs uppercase tracking-wider shadow-sm transition-all disabled:opacity-60">
