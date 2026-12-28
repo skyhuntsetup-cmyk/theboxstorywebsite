@@ -18,7 +18,7 @@ interface StoreCategoryPickerProps {
 // tables; anything that doesn't fit one of these groups (older stores,
 // older categories) falls into "Other" below so it stays taggable.
 const NAV_GROUPS: { label: string; storeNames: string[]; categoryNames: string[] }[] = [
-  { label: "Products", storeNames: ["Quirky Stuff Store", "Divine Store", "Kids"], categoryNames: [] },
+  { label: "Products", storeNames: ["Quirky Stuff Store", "Divine Store", "Kids", "Die Cast Collection", "Remote Control Toys", "Speakers"], categoryNames: [] },
   { label: "Hampers", storeNames: ["Pre-Curated Collections", "Build Your Own Box"], categoryNames: ["Diwali"] },
   { label: "Custom Gift", storeNames: ["Custom Gifts"], categoryNames: ["For Him", "For Her", "Couple Gift"] },
   { label: "Bulk Gifting", storeNames: ["Dry Fruit Hampers"], categoryNames: ["Corporate", "Weddings"] },
