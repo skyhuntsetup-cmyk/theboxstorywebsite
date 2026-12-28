@@ -17,22 +17,26 @@ interface NavGroup {
   items: NavItem[];
 }
 
-// Grouped like a category-based mega-menu (Shop vs. Bulk Gifting), matching
-// the shopping-vs-B2B split used across confettigifts.in's nav, but only
-// linking to routes that actually exist on this site.
+// Grouped like a category-based mega-menu, matching the shopping-vs-B2B
+// split used across confettigifts.in's nav, but only linking to routes
+// that actually exist on this site.
 const navGroups: NavGroup[] = [
   {
-    label: "Shop",
+    label: "Products",
     items: [
-      { href: "/collections", label: "Pre-Curated Collections" },
-      { href: "/christmas", label: "🎄 Christmas Catalogue" },
-      { href: "/collections/diwali", label: "Diwali Collection" },
-      { href: "/build", label: "Build Your Own Box" },
-      { href: "/store/quirky-stuff", label: "Quirky Stuff Store" },
+      { href: "/products", label: "All Products" },
+      { href: "/store/quirky-stuff", label: "Quirky Stuff" },
       { href: "/store/divine-store", label: "Divine Store" },
-      { href: "/custom-gifts", label: "Custom Gifts" },
       { href: "/kids", label: "Kids Section" },
-      { href: "/store/wedding-essentials", label: "Wedding Essentials" },
+    ],
+  },
+  {
+    label: "Hampers",
+    items: [
+      { href: "/collections", label: "Pre Curated Hampers" },
+      { href: "/build", label: "Build Your Own Box" },
+      { href: "/christmas", label: "🎄 Christmas" },
+      { href: "/collections/diwali", label: "Diwali" },
     ],
   },
   {
@@ -46,6 +50,7 @@ const navGroups: NavGroup[] = [
 ];
 
 const singleLinks: NavItem[] = [
+  { href: "/custom-gifts", label: "Custom Gifts" },
   { href: "/blogs", label: "Blog" },
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
