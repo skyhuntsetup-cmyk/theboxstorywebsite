@@ -16,6 +16,7 @@ import BillingTab from "./BillingTab";
 import BulkImportPanel from "./BulkImportPanel";
 import ProductImageFields from "./ProductImageFields";
 import PersonalizationFieldsEditor from "./PersonalizationFieldsEditor";
+import StoreCategoryPicker from "./StoreCategoryPicker";
 import CustomersTab from "./CustomersTab";
 import LeadsTab from "./LeadsTab";
 import CatalogsTab from "./CatalogsTab";
@@ -88,6 +89,53 @@ export default function AdminDashboard() {
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [isUploadingProductImage, setIsUploadingProductImage] = useState(false);
   const [isUploadingGalleryPhotos, setIsUploadingGalleryPhotos] = useState(false);
+
+  // Bulk Categorize: tag many products' store/category chips locally
+  // (no network call per click) and push every change in one batch via
+  // "Save All" — avoids a Supabase round trip per single checkbox toggle.
+  const [isBulkMode, setIsBulkMode] = useState(false);
+  const [pendingCategoryChanges, setPendingCategoryChanges] = useState<Record<string, { storeIds: string[]; categoryIds: string[] }>>({});
+  const [isSavingBulk, setIsSavingBulk] = useState(false);
+
+  const getBulkValue = (prod: ProductWithCategories) =>
+    pendingCategoryChanges[prod.id] || { storeIds: prod.storeIds, categoryIds: prod.categoryIds };
+
+  const toggleBulkStore = (prod: ProductWithCategories, storeId: string) => {
+    const current = getBulkValue(prod);
+    const storeIds = current.storeIds.includes(storeId) ? current.storeIds.filter((s) => s !== storeId) : [...current.storeIds, storeId];
+    setPendingCategoryChanges({ ...pendingCategoryChanges, [prod.id]: { ...current, storeIds } });
+  };
+
+  const toggleBulkCategory = (prod: ProductWithCategories, categoryId: string) => {
+    const current = getBulkValue(prod);
+    const categoryIds = current.categoryIds.includes(categoryId) ? current.categoryIds.filter((c) => c !== categoryId) : [...current.categoryIds, categoryId];
+    setPendingCategoryChanges({ ...pendingCategoryChanges, [prod.id]: { ...current, categoryIds } });
+  };
+
+  const saveBulkChanges = async () => {
+    const entries = Object.entries(pendingCategoryChanges);
+    if (entries.length === 0) return;
+    setIsSavingBulk(true);
+    try {
+      const results = await Promise.all(entries.map(async ([productId, { storeIds, categoryIds }]) => {
+        const res = await fetch(`/api/admin/products/${productId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ storeIds, categoryIds }),
+        });
+        const data = await res.json();
+        return { productId, ok: data.success, error: data.error };
+      }));
+      const failed = results.filter((r) => !r.ok);
+      if (failed.length > 0) {
+        alert(`${failed.length} of ${results.length} products failed to save:\n` + failed.map((f) => `${f.productId}: ${f.error}`).join("\n"));
+      }
+      setPendingCategoryChanges({});
+      setRefreshTrigger((prev) => prev + 1);
+    } finally {
+      setIsSavingBulk(false);
+    }
+  };
 
   const uploadProductImage = async (file: File, onDone: (url: string) => void) => {
     setIsUploadingProductImage(true);
@@ -1161,16 +1209,58 @@ export default function AdminDashboard() {
           {/* TAB 3: PRODUCTS */}
           {activeTab === "products" && (
             <div className="p-6 space-y-6">
-              <div className="flex justify-between items-center">
+              <div className="flex justify-between items-center flex-wrap gap-2">
                 <p className="text-xs text-teal-deep/50">{products.length} products in the shop.</p>
-                <button
-                  onClick={() => setShowAddProduct(v => !v)}
-                  className="px-4 py-2 bg-teal-deep text-white rounded-xl font-bold text-xs uppercase tracking-wider flex items-center space-x-1.5 hover:bg-teal-deep/90 shadow transition-all"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>{showAddProduct ? "Cancel" : "Add Product"}</span>
-                </button>
+                <div className="flex items-center space-x-2">
+                  <button
+                    onClick={() => {
+                      if (isBulkMode && Object.keys(pendingCategoryChanges).length > 0 && !confirm("Discard unsaved category changes?")) return;
+                      setIsBulkMode((v) => !v);
+                      setPendingCategoryChanges({});
+                    }}
+                    className={`px-4 py-2 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center space-x-1.5 shadow transition-all ${
+                      isBulkMode ? "bg-rani-pink text-white hover:bg-rani-pink/90" : "border border-teal-deep/15 text-teal-deep hover:bg-teal-deep/5"
+                    }`}
+                  >
+                    <Tag className="w-4 h-4" />
+                    <span>{isBulkMode ? "Exit Bulk Categorize" : "Bulk Categorize"}</span>
+                  </button>
+                  <button
+                    onClick={() => setShowAddProduct(v => !v)}
+                    className="px-4 py-2 bg-teal-deep text-white rounded-xl font-bold text-xs uppercase tracking-wider flex items-center space-x-1.5 hover:bg-teal-deep/90 shadow transition-all"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>{showAddProduct ? "Cancel" : "Add Product"}</span>
+                  </button>
+                </div>
               </div>
+
+              {isBulkMode && (
+                <div className="sticky top-2 z-10 flex items-center justify-between gap-3 bg-teal-deep text-white rounded-2xl px-5 py-3 shadow-lg">
+                  <span className="text-xs font-bold">
+                    {Object.keys(pendingCategoryChanges).length === 0
+                      ? "Tap store/category chips below — nothing is saved until you click Save."
+                      : `${Object.keys(pendingCategoryChanges).length} product${Object.keys(pendingCategoryChanges).length === 1 ? "" : "s"} changed`}
+                  </span>
+                  <div className="flex items-center space-x-2 flex-shrink-0">
+                    {Object.keys(pendingCategoryChanges).length > 0 && (
+                      <button
+                        onClick={() => setPendingCategoryChanges({})}
+                        className="px-3 py-1.5 rounded-lg font-bold text-[11px] uppercase tracking-wider border border-white/30 hover:bg-white/10"
+                      >
+                        Discard
+                      </button>
+                    )}
+                    <button
+                      onClick={saveBulkChanges}
+                      disabled={isSavingBulk || Object.keys(pendingCategoryChanges).length === 0}
+                      className="px-4 py-1.5 rounded-lg font-bold text-[11px] uppercase tracking-wider bg-white text-teal-deep hover:bg-white/90 disabled:opacity-40"
+                    >
+                      {isSavingBulk ? "Saving..." : "Save All"}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <BulkImportPanel onImported={() => setRefreshTrigger(prev => prev + 1)} />
 
@@ -1248,50 +1338,21 @@ export default function AdminDashboard() {
                       className="w-full bg-white border border-teal-deep/15 rounded-lg px-3 py-2 text-xs focus:outline-none resize-none" />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[12px] font-bold text-teal-deep/60">Categories — tag into any number; it&apos;ll show on every one automatically</label>
-                    <div className="flex flex-wrap gap-2">
-                      {categories.map((cat) => {
-                        const checked = newProduct.categoryIds.includes(cat.id);
-                        return (
-                          <button
-                            type="button"
-                            key={cat.id}
-                            onClick={() => setNewProduct({
-                              ...newProduct,
-                              categoryIds: checked ? newProduct.categoryIds.filter(id => id !== cat.id) : [...newProduct.categoryIds, cat.id],
-                            })}
-                            className={`text-[13px] font-bold px-3 py-1.5 rounded-full border transition-all ${
-                              checked ? "bg-teal-deep text-white border-teal-deep" : "bg-white text-teal-deep/70 border-teal-deep/15 hover:border-teal-deep/40"
-                            }`}
-                          >
-                            {cat.name}
-                          </button>
-                        );
+                    <label className="text-[12px] font-bold text-teal-deep/60">Main &amp; Sub Category — where this shows in the site menu</label>
+                    <StoreCategoryPicker
+                      stores={stores}
+                      categories={categories}
+                      selectedStoreIds={newProduct.storeIds}
+                      selectedCategoryIds={newProduct.categoryIds}
+                      onToggleStore={(id) => setNewProduct({
+                        ...newProduct,
+                        storeIds: newProduct.storeIds.includes(id) ? newProduct.storeIds.filter((s) => s !== id) : [...newProduct.storeIds, id],
                       })}
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-[12px] font-bold text-teal-deep/60">Stores — which shelves this product appears on</label>
-                    <div className="flex flex-wrap gap-2">
-                      {stores.map((store) => {
-                        const checked = newProduct.storeIds.includes(store.id);
-                        return (
-                          <button
-                            type="button"
-                            key={store.id}
-                            onClick={() => setNewProduct({
-                              ...newProduct,
-                              storeIds: checked ? newProduct.storeIds.filter(id => id !== store.id) : [...newProduct.storeIds, store.id],
-                            })}
-                            className={`text-[13px] font-bold px-3 py-1.5 rounded-full border transition-all ${
-                              checked ? "bg-rani-pink text-white border-rani-pink" : "bg-white text-teal-deep/70 border-teal-deep/15 hover:border-teal-deep/40"
-                            }`}
-                          >
-                            {store.name}
-                          </button>
-                        );
+                      onToggleCategory={(id) => setNewProduct({
+                        ...newProduct,
+                        categoryIds: newProduct.categoryIds.includes(id) ? newProduct.categoryIds.filter((c) => c !== id) : [...newProduct.categoryIds, id],
                       })}
-                    </div>
+                    />
                   </div>
                   <PersonalizationFieldsEditor
                     fields={newProduct.personalization_fields}
@@ -1376,6 +1437,20 @@ export default function AdminDashboard() {
                             </div>
                           </td>
                         </tr>
+                        {isBulkMode && (
+                          <tr>
+                            <td colSpan={5} className="p-4 bg-slate-50/50">
+                              <StoreCategoryPicker
+                                stores={stores}
+                                categories={categories}
+                                selectedStoreIds={getBulkValue(prod).storeIds}
+                                selectedCategoryIds={getBulkValue(prod).categoryIds}
+                                onToggleStore={(id) => toggleBulkStore(prod, id)}
+                                onToggleCategory={(id) => toggleBulkCategory(prod, id)}
+                              />
+                            </td>
+                          </tr>
+                        )}
                         {editingProductId === prod.id && editingProduct && (
                           <tr>
                             <td colSpan={5} className="p-4 bg-slate-50/50">
@@ -1445,50 +1520,21 @@ export default function AdminDashboard() {
                                     className="w-full bg-white border border-teal-deep/15 rounded-lg px-3 py-2 text-xs focus:outline-none resize-none" />
                                 </div>
                                 <div className="space-y-2">
-                                  <label className="text-[12px] font-bold text-teal-deep/60">Categories</label>
-                                  <div className="flex flex-wrap gap-2">
-                                    {categories.map((cat) => {
-                                      const checked = editingProduct.categoryIds.includes(cat.id);
-                                      return (
-                                        <button
-                                          type="button"
-                                          key={cat.id}
-                                          onClick={() => setEditingProduct({
-                                            ...editingProduct,
-                                            categoryIds: checked ? editingProduct.categoryIds.filter(id => id !== cat.id) : [...editingProduct.categoryIds, cat.id],
-                                          })}
-                                          className={`text-[13px] font-bold px-3 py-1.5 rounded-full border transition-all ${
-                                            checked ? "bg-teal-deep text-white border-teal-deep" : "bg-white text-teal-deep/70 border-teal-deep/15 hover:border-teal-deep/40"
-                                          }`}
-                                        >
-                                          {cat.name}
-                                        </button>
-                                      );
+                                  <label className="text-[12px] font-bold text-teal-deep/60">Main &amp; Sub Category — where this shows in the site menu</label>
+                                  <StoreCategoryPicker
+                                    stores={stores}
+                                    categories={categories}
+                                    selectedStoreIds={editingProduct.storeIds}
+                                    selectedCategoryIds={editingProduct.categoryIds}
+                                    onToggleStore={(id) => setEditingProduct({
+                                      ...editingProduct,
+                                      storeIds: editingProduct.storeIds.includes(id) ? editingProduct.storeIds.filter((s) => s !== id) : [...editingProduct.storeIds, id],
                                     })}
-                                  </div>
-                                </div>
-                                <div className="space-y-2">
-                                  <label className="text-[12px] font-bold text-teal-deep/60">Stores</label>
-                                  <div className="flex flex-wrap gap-2">
-                                    {stores.map((store) => {
-                                      const checked = editingProduct.storeIds.includes(store.id);
-                                      return (
-                                        <button
-                                          type="button"
-                                          key={store.id}
-                                          onClick={() => setEditingProduct({
-                                            ...editingProduct,
-                                            storeIds: checked ? editingProduct.storeIds.filter(id => id !== store.id) : [...editingProduct.storeIds, store.id],
-                                          })}
-                                          className={`text-[13px] font-bold px-3 py-1.5 rounded-full border transition-all ${
-                                            checked ? "bg-rani-pink text-white border-rani-pink" : "bg-white text-teal-deep/70 border-teal-deep/15 hover:border-teal-deep/40"
-                                          }`}
-                                        >
-                                          {store.name}
-                                        </button>
-                                      );
+                                    onToggleCategory={(id) => setEditingProduct({
+                                      ...editingProduct,
+                                      categoryIds: editingProduct.categoryIds.includes(id) ? editingProduct.categoryIds.filter((c) => c !== id) : [...editingProduct.categoryIds, id],
                                     })}
-                                  </div>
+                                  />
                                 </div>
                                 <PersonalizationFieldsEditor
                                   fields={editingProduct.personalization_fields}

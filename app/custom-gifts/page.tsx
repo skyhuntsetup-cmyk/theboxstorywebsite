@@ -1,17 +1,21 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo, Suspense } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { supabase } from "../../lib/supabase";
 import { PersonalizationModal } from "../../components/PersonalizationModal";
 import { useGift } from "../context/GiftContext";
 import { Gift, Loader, Sparkles, ShoppingBag } from "lucide-react";
 import { motion } from "framer-motion";
-import type { ProductWithCategories } from "../../lib/types";
+import type { CategoryRow, ProductWithCategories } from "../../lib/types";
 
-export default function CustomGiftsPage() {
+function CustomGiftsContent() {
   const { addToCart } = useGift();
+  const searchParams = useSearchParams();
   const [products, setProducts] = useState<ProductWithCategories[]>([]);
+  const [categories, setCategories] = useState<CategoryRow[]>([]);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>("All");
   const [isLoading, setIsLoading] = useState(true);
   const [personalizingProduct, setPersonalizingProduct] = useState<ProductWithCategories | null>(null);
 
@@ -19,12 +23,12 @@ export default function CustomGiftsPage() {
     const load = async () => {
       setIsLoading(true);
       try {
-        const { data: storeRow } = await supabase
-          .from("stores")
-          .select("id")
-          .eq("slug", "custom-gifts")
-          .maybeSingle();
+        const [{ data: storeRow }, { data: catData }] = await Promise.all([
+          supabase.from("stores").select("id").eq("slug", "custom-gifts").maybeSingle(),
+          supabase.from("categories").select("*").eq("is_active", true).order("display_order"),
+        ]);
         if (!storeRow) return;
+        if (catData) setCategories(catData);
 
         const { data: prodData } = await supabase
           .from("products")
@@ -55,6 +59,31 @@ export default function CustomGiftsPage() {
     };
     load();
   }, []);
+
+  // Nav links like "Gift for Her" land here as ?category=for-her — resolve
+  // that slug to an id and preselect it once categories are loaded. Kept
+  // as its own effect (vs. baking into the load effect above) so clicking
+  // between the Custom Gift subnav links while already on this page, which
+  // changes the query string without remounting, still re-syncs.
+  useEffect(() => {
+    const sync = async () => {
+      const slug = searchParams.get("category");
+      if (!slug) return;
+      const match = categories.find((c) => c.slug === slug);
+      if (match) setSelectedCategoryId(match.id);
+    };
+    sync();
+  }, [searchParams, categories]);
+
+  const customGiftCategories = useMemo(
+    () => categories.filter((c) => ["for-him", "for-her", "couple-gift"].includes(c.slug)),
+    [categories]
+  );
+
+  const filteredProducts = useMemo(() => {
+    if (selectedCategoryId === "All") return products;
+    return products.filter((p) => p.categoryIds.includes(selectedCategoryId));
+  }, [products, selectedCategoryId]);
 
   const handleAddToBag = (product: ProductWithCategories) => {
     if (product.personalization_fields.length > 0) {
@@ -95,18 +124,42 @@ export default function CustomGiftsPage() {
           </div>
         </motion.section>
 
+        {customGiftCategories.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => setSelectedCategoryId("All")}
+              className={`text-[13px] font-bold px-4 py-2 rounded-full border transition-all ${
+                selectedCategoryId === "All" ? "bg-teal-deep text-white border-teal-deep" : "bg-white text-teal-deep/70 border-teal-deep/15 hover:border-teal-deep/40"
+              }`}
+            >
+              All
+            </button>
+            {customGiftCategories.map((cat) => (
+              <button
+                key={cat.id}
+                onClick={() => setSelectedCategoryId(cat.id)}
+                className={`text-[13px] font-bold px-4 py-2 rounded-full border transition-all ${
+                  selectedCategoryId === cat.id ? "bg-teal-deep text-white border-teal-deep" : "bg-white text-teal-deep/70 border-teal-deep/15 hover:border-teal-deep/40"
+                }`}
+              >
+                {cat.name}
+              </button>
+            ))}
+          </div>
+        )}
+
         {isLoading ? (
           <div className="py-20 flex justify-center">
             <Loader className="w-6 h-6 text-slate-400 animate-spin" />
           </div>
-        ) : products.length === 0 ? (
+        ) : filteredProducts.length === 0 ? (
           <div className="py-20 text-center space-y-3">
             <Gift className="w-10 h-10 text-slate-300 mx-auto" />
             <p className="text-sm font-semibold text-slate-600">No custom gifts published yet.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
-            {products.map((product) => {
+            {filteredProducts.map((product) => {
               const isOutOfStock = product.stock_quantity === 0;
               return (
                 <div key={product.id} className="bg-white rounded-3xl overflow-hidden border border-teal-deep/5 shadow-sm flex flex-col">
@@ -172,5 +225,13 @@ export default function CustomGiftsPage() {
         />
       )}
     </div>
+  );
+}
+
+export default function CustomGiftsPage() {
+  return (
+    <Suspense fallback={<div className="min-h-[60vh] flex items-center justify-center"><Loader className="w-6 h-6 text-slate-400 animate-spin" /></div>}>
+      <CustomGiftsContent />
+    </Suspense>
   );
 }

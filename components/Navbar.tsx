@@ -27,16 +27,24 @@ const navGroups: NavGroup[] = [
       { href: "/products", label: "All Products" },
       { href: "/store/quirky-stuff", label: "Quirky Stuff" },
       { href: "/store/divine-store", label: "Divine Store" },
-      { href: "/kids", label: "Kids Section" },
+      { href: "/kids", label: "Kids" },
     ],
   },
   {
     label: "Hampers",
     items: [
-      { href: "/collections", label: "Pre Curated Hampers" },
+      { href: "/collections", label: "Pre-Curated" },
       { href: "/build", label: "Build Your Own Box" },
-      { href: "/christmas", label: "🎄 Christmas" },
       { href: "/collections/diwali", label: "Diwali" },
+      { href: "/christmas", label: "Christmas" },
+    ],
+  },
+  {
+    label: "Custom Gift",
+    items: [
+      { href: "/custom-gifts?category=for-her", label: "Gift for Her" },
+      { href: "/custom-gifts?category=for-him", label: "Gift for Him" },
+      { href: "/custom-gifts?category=couple-gift", label: "Couple Gift" },
     ],
   },
   {
@@ -44,21 +52,23 @@ const navGroups: NavGroup[] = [
     items: [
       { href: "/corporate", label: "Corporate Gifting" },
       { href: "/weddings", label: "Weddings" },
+      { href: "/store/dry-fruit-hampers", label: "Dry Fruit Hampers" },
       { href: "/claim-token", label: "Corporate Claim Portal" },
     ],
   },
 ];
 
 const singleLinks: NavItem[] = [
-  { href: "/custom-gifts", label: "Custom Gifts" },
   { href: "/blogs", label: "Blog" },
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
 ];
 
+const pathOf = (href: string) => href.split("?")[0];
+
 function NavDropdown({ group, pathname }: { group: NavGroup; pathname: string }) {
   const [isOpen, setIsOpen] = useState(false);
-  const isGroupActive = group.items.some((item) => item.href === pathname);
+  const isGroupActive = group.items.some((item) => pathOf(item.href) === pathname);
 
   return (
     <div
@@ -91,7 +101,7 @@ function NavDropdown({ group, pathname }: { group: NavGroup; pathname: string })
                   key={item.href}
                   href={item.href}
                   className={`block px-4 py-2.5 text-sm transition-colors ${
-                    pathname === item.href
+                    pathOf(item.href) === pathname
                       ? "text-rani-pink font-semibold bg-teal-deep/5"
                       : "text-teal-deep/80 hover:text-teal-deep hover:bg-teal-deep/5"
                   }`}
@@ -287,7 +297,7 @@ export const Navbar = () => {
                     href={item.href}
                     onClick={() => setIsMobileMenuOpen(false)}
                     className={`block px-5 py-2.5 text-sm ${
-                      pathname === item.href ? "text-rani-pink font-semibold" : "text-teal-deep/80"
+                      pathOf(item.href) === pathname ? "text-rani-pink font-semibold" : "text-teal-deep/80"
                     }`}
                   >
                     {item.label}
