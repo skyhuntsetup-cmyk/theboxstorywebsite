@@ -74,6 +74,7 @@ function SearchResults() {
                   name: product.name,
                   price: product.price,
                   image: product.image || "",
+                  image_position: product.image_position,
                   description: product.description || "",
                   badge: product.badge || undefined,
                   stock_quantity: product.stock_quantity,

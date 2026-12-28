@@ -316,6 +316,7 @@ export default function CataloguePage() {
                     <img
                       src={product.image || "https://images.unsplash.com/photo-1549465220-1a8b9238cd48?w=500&auto=format&fit=crop&q=80"}
                       alt={product.name}
+                      style={{ objectPosition: product.image_position || "50% 50%" }}
                       className="w-full h-full object-cover"
                     />
                     {isOutOfStock && (

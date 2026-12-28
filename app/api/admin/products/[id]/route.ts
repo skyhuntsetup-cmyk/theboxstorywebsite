@@ -5,7 +5,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const { id } = await params;
   try {
     const body = await req.json();
-    const { name, price, image, description, badge, stock_quantity, cost_price, categoryIds, storeIds, personalization_fields } = body;
+    const { name, price, image, description, badge, stock_quantity, cost_price, categoryIds, storeIds, personalization_fields, image_position, images } = body;
     const supabase = getSupabaseAdmin();
 
     const update: Record<string, unknown> = {};
@@ -17,6 +17,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (stock_quantity !== undefined) update.stock_quantity = stock_quantity === "" || stock_quantity === null ? null : Number(stock_quantity);
     if (cost_price !== undefined) update.cost_price = cost_price === "" || cost_price === null ? null : Number(cost_price);
     if (personalization_fields !== undefined) update.personalization_fields = personalization_fields;
+    if (image_position !== undefined) update.image_position = image_position || "50% 50%";
+    if (images !== undefined) update.images = images;
 
     if (Object.keys(update).length > 0) {
       const { error: updateError } = await supabase.from("products").update(update).eq("id", id);

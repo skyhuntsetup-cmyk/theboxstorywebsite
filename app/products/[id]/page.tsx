@@ -22,11 +22,13 @@ export default function ProductDetailPage() {
   const [notFound, setNotFound] = useState(false);
   const [isPersonalizing, setIsPersonalizing] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<string | null>(null);
 
   useEffect(() => {
     const load = async () => {
       setIsLoading(true);
       setNotFound(false);
+      setSelectedImage(null);
       try {
         const { data } = await supabase
           .from("products")
@@ -125,13 +127,40 @@ export default function ProductDetailPage() {
           transition={{ duration: 0.5 }}
           className="grid grid-cols-1 md:grid-cols-2 gap-10"
         >
-          <div className="aspect-square bg-teal-deep/5 rounded-[32px] overflow-hidden border border-teal-deep/5">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={product.image || "https://images.unsplash.com/photo-1549465220-1a8b9238cd48?w=800&auto=format&fit=crop&q=80"}
-              alt={product.name}
-              className="w-full h-full object-cover"
-            />
+          <div className="space-y-3">
+            <div className="aspect-square bg-teal-deep/5 rounded-[32px] overflow-hidden border border-teal-deep/5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={selectedImage || product.image || "https://images.unsplash.com/photo-1549465220-1a8b9238cd48?w=800&auto=format&fit=crop&q=80"}
+                alt={product.name}
+                style={{ objectPosition: (!selectedImage || selectedImage === product.image) ? (product.image_position || "50% 50%") : "50% 50%" }}
+                className="w-full h-full object-cover"
+              />
+            </div>
+            {product.images && product.images.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {[product.image, ...product.images].filter((url): url is string => Boolean(url)).map((url, idx) => {
+                  const isActive = (selectedImage || product.image) === url;
+                  return (
+                    <button
+                      key={`${url}-${idx}`}
+                      onClick={() => setSelectedImage(url)}
+                      className={`w-16 h-16 rounded-xl overflow-hidden border-2 flex-shrink-0 transition-all ${
+                        isActive ? "border-rani-pink" : "border-teal-deep/10 hover:border-teal-deep/30"
+                      }`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={url}
+                        alt={`${product.name} photo ${idx + 1}`}
+                        style={{ objectPosition: idx === 0 ? (product.image_position || "50% 50%") : "50% 50%" }}
+                        className="w-full h-full object-cover"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div className="space-y-6">

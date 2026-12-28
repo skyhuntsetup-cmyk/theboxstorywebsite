@@ -14,6 +14,7 @@ import CampaignsTab from "./CampaignsTab";
 import StoresTab from "./StoresTab";
 import BillingTab from "./BillingTab";
 import BulkImportPanel from "./BulkImportPanel";
+import ProductImageFields from "./ProductImageFields";
 import CustomersTab from "./CustomersTab";
 import LeadsTab from "./LeadsTab";
 import CatalogsTab from "./CatalogsTab";
@@ -73,6 +74,8 @@ export default function AdminDashboard() {
   // Products tab state (full CRUD, multi-category tagging)
   const emptyProductForm = {
     id: "", name: "", price: "", image: "", description: "", badge: "", stock_quantity: "", cost_price: "",
+    image_position: "50% 50%",
+    images: [] as string[],
     categoryIds: [] as string[],
     storeIds: [] as string[],
     personalization_fields: [] as CustomFieldDef[],
@@ -83,6 +86,7 @@ export default function AdminDashboard() {
   const [isSavingProduct, setIsSavingProduct] = useState(false);
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [isUploadingProductImage, setIsUploadingProductImage] = useState(false);
+  const [isUploadingGalleryPhotos, setIsUploadingGalleryPhotos] = useState(false);
 
   const uploadProductImage = async (file: File, onDone: (url: string) => void) => {
     setIsUploadingProductImage(true);
@@ -97,6 +101,27 @@ export default function AdminDashboard() {
       alert("Upload error: " + (err instanceof Error ? err.message : String(err)));
     } finally {
       setIsUploadingProductImage(false);
+    }
+  };
+
+  // Uploads every file in a multi-select <input> one at a time (the admin
+  // upload endpoint only takes a single file) and appends each resulting
+  // URL to the gallery via onEach as it completes.
+  const uploadGalleryPhotos = async (files: FileList, onEach: (url: string) => void) => {
+    setIsUploadingGalleryPhotos(true);
+    try {
+      for (const file of Array.from(files)) {
+        const formData = new FormData();
+        formData.append("file", file);
+        const res = await fetch("/api/admin/products/upload", { method: "POST", body: formData });
+        const data = await res.json();
+        if (data.success) onEach(data.url);
+        else alert(`Upload failed for ${file.name}: ${data.error}`);
+      }
+    } catch (err) {
+      alert("Upload error: " + (err instanceof Error ? err.message : String(err)));
+    } finally {
+      setIsUploadingGalleryPhotos(false);
     }
   };
 
@@ -587,6 +612,8 @@ export default function AdminDashboard() {
           categoryIds: editingProduct.categoryIds,
           storeIds: editingProduct.storeIds,
           personalization_fields: editingProduct.personalization_fields,
+          image_position: editingProduct.image_position,
+          images: editingProduct.images,
         }),
       });
       const data = await res.json();
@@ -1187,6 +1214,15 @@ export default function AdminDashboard() {
                       </div>
                     </div>
                   </div>
+                  <ProductImageFields
+                    image={newProduct.image}
+                    imagePosition={newProduct.image_position}
+                    images={newProduct.images}
+                    onImagePositionChange={(position) => setNewProduct({ ...newProduct, image_position: position })}
+                    onImagesChange={(images) => setNewProduct({ ...newProduct, images })}
+                    isUploadingGallery={isUploadingGalleryPhotos}
+                    onUploadGalleryFiles={(files) => uploadGalleryPhotos(files, (url) => setNewProduct((prev) => ({ ...prev, images: [...prev.images, url] })))}
+                  />
                   <div className="space-y-1">
                     <label className="text-[12px] font-bold text-teal-deep/60">Description</label>
                     <textarea rows={2} value={newProduct.description} onChange={(e) => setNewProduct({ ...newProduct, description: e.target.value })}
@@ -1426,6 +1462,15 @@ export default function AdminDashboard() {
                                     </div>
                                   </div>
                                 </div>
+                                <ProductImageFields
+                                  image={editingProduct.image || ""}
+                                  imagePosition={editingProduct.image_position}
+                                  images={editingProduct.images || []}
+                                  onImagePositionChange={(position) => setEditingProduct({ ...editingProduct, image_position: position })}
+                                  onImagesChange={(images) => setEditingProduct({ ...editingProduct, images })}
+                                  isUploadingGallery={isUploadingGalleryPhotos}
+                                  onUploadGalleryFiles={(files) => uploadGalleryPhotos(files, (url) => setEditingProduct((prev) => prev ? { ...prev, images: [...(prev.images || []), url] } : prev))}
+                                />
                                 <div className="space-y-1">
                                   <label className="text-[12px] font-bold text-teal-deep/60">Description</label>
                                   <textarea rows={2} value={editingProduct.description || ""} onChange={(e) => setEditingProduct({ ...editingProduct, description: e.target.value })}

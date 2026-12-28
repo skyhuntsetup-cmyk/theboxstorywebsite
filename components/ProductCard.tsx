@@ -14,6 +14,7 @@ interface ProductCardProps {
     name: string;
     price: number;
     image: string;
+    image_position?: string | null;
     description: string;
     badge?: string;
     stock_quantity?: number | null;
@@ -53,6 +54,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         <img
           src={product.image}
           alt={product.name}
+          style={{ objectPosition: product.image_position || "50% 50%" }}
           className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
           onError={(e) => {
             e.currentTarget.src = "https://images.unsplash.com/photo-1549465220-1a8b9238cd48?w=500&auto=format&fit=crop&q=80";

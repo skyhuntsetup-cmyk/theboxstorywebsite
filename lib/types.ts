@@ -117,6 +117,10 @@ export interface ProductRow {
   stock_quantity: number | null;
   personalization_fields: CustomFieldDef[];
   cost_price: number | null;
+  /** CSS object-position value, e.g. "50% 50%" — keeps an off-center subject from being cropped by object-cover. */
+  image_position: string;
+  /** Extra gallery photos beyond the primary `image`, shown as a thumbnail strip on the product detail page. */
+  images: string[];
 }
 
 export interface StoreRow {

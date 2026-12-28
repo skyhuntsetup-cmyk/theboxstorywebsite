@@ -1123,3 +1123,12 @@ DROP POLICY IF EXISTS "Allow authenticated full access on christmas_orders" ON p
 CREATE POLICY "Allow authenticated full access on christmas_orders"
 ON public.christmas_orders FOR ALL
 USING (auth.role() = 'authenticated');
+
+-- 22. Product image positioning + photo gallery. image_position is a raw
+-- CSS object-position value ("50% 50%") set from an X/Y slider pair in the
+-- admin, used wherever a product photo is rendered with object-cover so an
+-- off-center subject isn't cropped out. images holds extra gallery photos
+-- (the existing `image` column stays the primary/card thumbnail) shown as
+-- a thumbnail strip on the product detail page.
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS image_position TEXT NOT NULL DEFAULT '50% 50%';
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS images JSONB NOT NULL DEFAULT '[]';
