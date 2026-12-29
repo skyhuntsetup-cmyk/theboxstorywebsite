@@ -117,18 +117,15 @@ export default function AdminDashboard() {
     if (entries.length === 0) return;
     setIsSavingBulk(true);
     try {
-      const results = await Promise.all(entries.map(async ([productId, { storeIds, categoryIds }]) => {
-        const res = await fetch(`/api/admin/products/${productId}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ storeIds, categoryIds }),
-        });
-        const data = await res.json();
-        return { productId, ok: data.success, error: data.error };
-      }));
-      const failed = results.filter((r) => !r.ok);
-      if (failed.length > 0) {
-        alert(`${failed.length} of ${results.length} products failed to save:\n` + failed.map((f) => `${f.productId}: ${f.error}`).join("\n"));
+      const updates = entries.map(([id, { storeIds, categoryIds }]) => ({ id, storeIds, categoryIds }));
+      const res = await fetch("/api/admin/products/bulk-categorize", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ updates }),
+      });
+      const data = await res.json();
+      if (!data.success) {
+        alert(`Bulk save failed: ${data.error}`);
       }
       setPendingCategoryChanges({});
       setRefreshTrigger((prev) => prev + 1);
