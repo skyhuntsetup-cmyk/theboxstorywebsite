@@ -21,11 +21,29 @@ const outfit = Outfit({
   weight: ["300", "400", "500", "600", "700", "800", "900"],
 });
 
+const SITE_TITLE = "The Box Story | Premium Gifting & Celebration Hampers";
+const SITE_DESCRIPTION = "Exquisite pre-curated collections, AI-powered gift matchers, and custom build-a-box hamper designs for weddings, corporate gifting, and celebrations.";
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://theboxstory.co.in"),
-  title: "The Box Story | Premium Gifting & Celebration Hampers",
-  description: "Exquisite pre-curated collections, AI-powered gift matchers, and custom build-a-box hamper designs for weddings, corporate gifting, and celebrations.",
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
   keywords: "gifting, hampers, premium gifts, custom hampers, Diwali gifts, corporate gifting, The Box Story",
+  // Site-wide fallback for pages that don't set their own openGraph/twitter —
+  // no brand share image exists yet in /public, so this covers title/type
+  // only; per-page metadata (products, blog posts) supplies its own image.
+  openGraph: {
+    type: "website",
+    siteName: "The Box Story",
+    locale: "en_IN",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
 };
 
 // No explicit viewport was ever set site-wide — on some mobile browsers that
