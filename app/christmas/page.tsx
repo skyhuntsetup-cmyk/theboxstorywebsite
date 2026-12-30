@@ -43,6 +43,11 @@ const XMAS_RED = "#B3192A";
 const XMAS_RED_DARK = "#7A1120";
 const XMAS_GREEN = "#0F5C3D";
 
+// Christmas 2026 has passed — the catalogue stays up for browsing, but new
+// orders are closed. Flip this back to true next season to restore the
+// name/WhatsApp gate, cart, and WhatsApp checkout handoff.
+const ORDERS_OPEN = false;
+
 interface CartLine {
   key: string; // productId, or productId::variantLabel for variant SKUs
   name: string;
@@ -110,7 +115,7 @@ interface FinalizedOrder {
 }
 
 export default function ChristmasCataloguePage() {
-  const [step, setStep] = useState<"info" | "browse" | "confirmed">("info");
+  const [step, setStep] = useState<"info" | "browse" | "confirmed">(ORDERS_OPEN ? "info" : "browse");
   const [name, setName] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
 
@@ -547,8 +552,14 @@ export default function ChristmasCataloguePage() {
                 <Sparkles className="w-3 h-3" />
                 <span>The Box Story · Christmas 2026</span>
               </span>
-              <h1 className="font-heading text-3xl sm:text-5xl font-black">Hi {name.split(" ")[0]}, Merry Shopping! 🎅</h1>
-              <p className="text-xs sm:text-sm text-white/80 max-w-xl mx-auto">Hampers, stocking stuffers, custom mugs and personalized frames &amp; ornaments — add anything you like, then share your order with us on WhatsApp.</p>
+              <h1 className="font-heading text-3xl sm:text-5xl font-black">
+                {ORDERS_OPEN ? `Hi ${name.split(" ")[0]}, Merry Shopping! 🎅` : "Christmas Catalogue 2026 🎄"}
+              </h1>
+              <p className="text-xs sm:text-sm text-white/80 max-w-xl mx-auto">
+                {ORDERS_OPEN
+                  ? "Hampers, stocking stuffers, custom mugs and personalized frames & ornaments — add anything you like, then share your order with us on WhatsApp."
+                  : "Hampers, stocking stuffers, custom mugs and personalized frames & ornaments — browsable here for reference, this season's orders are closed."}
+              </p>
               <Link href="/christmas/track" className="inline-block text-[12px] font-bold text-white/70 hover:text-white underline underline-offset-2">
                 Already placed an order? Track it here →
               </Link>
@@ -556,46 +567,55 @@ export default function ChristmasCataloguePage() {
           </div>
 
           <div className="max-w-6xl mx-auto px-6 pt-6 space-y-6">
-            {/* Festive Savings banner — tiers displayed up front, applied
-                automatically at checkout, no code needed. */}
-            <div className="rounded-3xl p-5 border-2 space-y-2.5" style={{ borderColor: `${XMAS_GREEN}33`, backgroundColor: `${XMAS_GREEN}0A` }}>
-              <div className="flex items-center space-x-2 text-sm font-bold" style={{ color: XMAS_GREEN }}>
-                <Gift className="w-4 h-4" />
-                <span>Festive Savings — applied automatically at checkout</span>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {DISCOUNT_TIERS.map((tier) => {
-                  const unlocked = subtotal >= tier.threshold;
-                  return (
-                    <span
-                      key={tier.threshold}
-                      className="text-[12px] font-bold px-3 py-1.5 rounded-full border-2"
-                      style={unlocked ? { backgroundColor: XMAS_GREEN, borderColor: XMAS_GREEN, color: "white" } : { borderColor: "#e2e8f0", color: "#475569" }}
-                    >
-                      {Math.round(tier.rate * 100)}% off ₹{tier.threshold.toLocaleString("en-IN")}+
-                    </span>
-                  );
-                })}
-              </div>
-              {cart.length > 0 && nextTier && (
-                <p className="text-[12px] font-semibold" style={{ color: XMAS_GREEN }}>
-                  Add ₹{nextTier.threshold - subtotal} more to unlock {Math.round(nextTier.rate * 100)}% off!
-                </p>
-              )}
-            </div>
+            {ORDERS_OPEN ? (
+              <>
+                {/* Festive Savings banner — tiers displayed up front, applied
+                    automatically at checkout, no code needed. */}
+                <div className="rounded-3xl p-5 border-2 space-y-2.5" style={{ borderColor: `${XMAS_GREEN}33`, backgroundColor: `${XMAS_GREEN}0A` }}>
+                  <div className="flex items-center space-x-2 text-sm font-bold" style={{ color: XMAS_GREEN }}>
+                    <Gift className="w-4 h-4" />
+                    <span>Festive Savings — applied automatically at checkout</span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {DISCOUNT_TIERS.map((tier) => {
+                      const unlocked = subtotal >= tier.threshold;
+                      return (
+                        <span
+                          key={tier.threshold}
+                          className="text-[12px] font-bold px-3 py-1.5 rounded-full border-2"
+                          style={unlocked ? { backgroundColor: XMAS_GREEN, borderColor: XMAS_GREEN, color: "white" } : { borderColor: "#e2e8f0", color: "#475569" }}
+                        >
+                          {Math.round(tier.rate * 100)}% off ₹{tier.threshold.toLocaleString("en-IN")}+
+                        </span>
+                      );
+                    })}
+                  </div>
+                  {cart.length > 0 && nextTier && (
+                    <p className="text-[12px] font-semibold" style={{ color: XMAS_GREEN }}>
+                      Add ₹{nextTier.threshold - subtotal} more to unlock {Math.round(nextTier.rate * 100)}% off!
+                    </p>
+                  )}
+                </div>
 
-            {/* Cart summary bar */}
-            <div className="flex justify-end">
-              <button
-                onClick={() => setIsCartOpen(true)}
-                className="flex items-center space-x-2 bg-white border-2 px-4 py-2.5 rounded-full text-xs font-bold shadow-sm transition-colors"
-                style={{ borderColor: XMAS_RED, color: XMAS_RED }}
-              >
-                <ShoppingBag className="w-4 h-4" />
-                <span>{cart.reduce((n, i) => n + i.quantity, 0)} items · ₹{total}</span>
-                {discountRate > 0 && <span className="text-[11px] font-black" style={{ color: XMAS_GREEN }}>({Math.round(discountRate * 100)}% off)</span>}
-              </button>
-            </div>
+                {/* Cart summary bar */}
+                <div className="flex justify-end">
+                  <button
+                    onClick={() => setIsCartOpen(true)}
+                    className="flex items-center space-x-2 bg-white border-2 px-4 py-2.5 rounded-full text-xs font-bold shadow-sm transition-colors"
+                    style={{ borderColor: XMAS_RED, color: XMAS_RED }}
+                  >
+                    <ShoppingBag className="w-4 h-4" />
+                    <span>{cart.reduce((n, i) => n + i.quantity, 0)} items · ₹{total}</span>
+                    {discountRate > 0 && <span className="text-[11px] font-black" style={{ color: XMAS_GREEN }}>({Math.round(discountRate * 100)}% off)</span>}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="rounded-2xl bg-slate-50 border border-slate-200 px-6 py-4 text-center">
+                <span className="font-bold text-sm" style={{ color: XMAS_GREEN }}>Not Accepting Orders</span>
+                <span className="block text-xs text-slate-500 mt-1">This Christmas catalogue&apos;s season has passed — browsable here for reference only.</span>
+              </div>
+            )}
 
             {/* Category filters */}
             <div className="flex flex-wrap gap-2">
@@ -683,7 +703,9 @@ export default function ChristmasCataloguePage() {
 
                       <div className="flex items-center justify-between">
                         <span className="font-heading text-base font-extrabold" style={{ color: XMAS_GREEN }}>₹{price}</span>
-                        {inCart ? (
+                        {!ORDERS_OPEN ? (
+                          <span className="text-[11px] font-bold px-3 py-2 rounded-full bg-slate-100 text-slate-400">Not Available</span>
+                        ) : inCart ? (
                           <div className="flex items-center space-x-2 bg-slate-50 rounded-full px-1">
                             <button onClick={() => updateQuantity(key, -1)} className="p-1.5 hover:opacity-70" style={{ color: XMAS_RED }}><Minus className="w-3.5 h-3.5" /></button>
                             <span className="text-xs font-bold w-4 text-center">{inCart.quantity}</span>
@@ -709,7 +731,7 @@ export default function ChristmasCataloguePage() {
       )}
 
       {/* Cart drawer */}
-      {isCartOpen && (
+      {ORDERS_OPEN && isCartOpen && (
         <div className="fixed inset-0 z-50 flex justify-end">
           <div className="absolute inset-0 bg-black/30 backdrop-blur-sm" onClick={() => setIsCartOpen(false)} />
           <div className="relative w-full max-w-md bg-white h-full shadow-2xl flex flex-col">

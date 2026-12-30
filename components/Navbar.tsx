@@ -31,6 +31,8 @@ const navGroups: NavGroup[] = [
       { href: "/store/die-cast-collection", label: "Die Cast Collection" },
       { href: "/store/remote-control-toys", label: "Remote Control Toys" },
       { href: "/store/speakers", label: "Speakers" },
+      { href: "/store/squishy", label: "Squishy" },
+      { href: "/store/drinkware", label: "Drinkware" },
     ],
   },
   {

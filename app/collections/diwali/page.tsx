@@ -7,7 +7,6 @@ import {
   CheckCircle2, ChevronRight
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import confetti from "canvas-confetti";
 
 interface ProductVariant {
   name: string;
@@ -30,18 +29,6 @@ export default function DiwaliCollection() {
   const [selectedProduct, setSelectedProduct] = useState<DiwaliProduct | null>(null);
   const [activePhotoIdx, setActivePhotoIdx] = useState<number>(0);
   const [activeFaq, setActiveFaq] = useState<number | null>(null);
-
-  // Bulk Gifting Form states inside detail modal
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    company: "",
-    quantity: "50-100",
-    details: ""
-  });
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSubmitted, setIsSubmitted] = useState(false);
 
   const diwaliProducts: DiwaliProduct[] = [
     {
@@ -535,36 +522,6 @@ export default function DiwaliCollection() {
     }
   ];
 
-  const handleInquirySubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    try {
-      const response = await fetch("/api/corporate-inquiry", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...formData,
-          details: `Diwali Box Request: "${selectedProduct?.name}" - ` + formData.details
-        }),
-      });
-      const data = await response.json();
-      if (response.ok && data.success) {
-        setIsSubmitted(true);
-        confetti({
-          particleCount: 50,
-          spread: 40,
-          colors: ["#B45309", "#9D174D", "#E2BA5F"],
-        });
-      } else {
-        alert("Failed to submit inquiry: " + (data.error || "Please try again."));
-      }
-    } catch (err) {
-      alert("Error: " + (err instanceof Error ? err.message : String(err)));
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   const faqs = [
     {
       q: "Can we add custom laser-engraved corporate branding on these Diwali boxes?",
@@ -611,6 +568,12 @@ export default function DiwaliCollection() {
           </div>
         </section>
 
+        {/* Season-closed notice */}
+        <div className="rounded-2xl bg-teal-deep/5 border border-teal-deep/10 px-6 py-4 text-center">
+          <span className="font-bold text-sm text-teal-deep">Not Accepting Orders</span>
+          <span className="block text-xs text-teal-deep/60 mt-1">This Diwali collection&apos;s season has passed — browsable here for reference only.</span>
+        </div>
+
         {/* Products Grid */}
         <section className="space-y-6">
           <h2 className="font-heading text-2xl font-black text-teal-deep text-left border-b border-teal-deep/5 pb-2">Diwali Box Catalogue</h2>
@@ -621,8 +584,6 @@ export default function DiwaliCollection() {
                 onClick={() => {
                   setSelectedProduct(p);
                   setActivePhotoIdx(0);
-                  setIsSubmitted(false);
-                  setFormData({ name: "", email: "", phone: "", company: "", quantity: "50-100", details: "" });
                 }}
                 className="group bg-white border border-teal-deep/5 rounded-3xl overflow-hidden shadow-sm hover:shadow-md transition-all duration-300 cursor-pointer flex flex-col justify-between h-[450px]"
               >
@@ -788,86 +749,14 @@ export default function DiwaliCollection() {
                       </div>
                     </div>
 
-                    {/* Quick Inquiry Form */}
-                    <div className="border-t border-teal-deep/5 pt-6 space-y-4">
-                      <span className="text-[12px] font-black text-saffron uppercase tracking-widest block">Quick Bulk Inquiry</span>
-                      
-                      <AnimatePresence mode="wait">
-                        {!isSubmitted ? (
-                          <form onSubmit={handleInquirySubmit} className="space-y-3">
-                            <div className="grid grid-cols-2 gap-3">
-                              <input 
-                                type="text"
-                                required
-                                placeholder="Your Name"
-                                value={formData.name}
-                                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                                className="w-full bg-white border border-teal-deep/15 rounded-xl px-3 py-2 text-xs focus:outline-none"
-                              />
-                              <input 
-                                type="text"
-                                required
-                                placeholder="Company / Family"
-                                value={formData.company}
-                                onChange={(e) => setFormData({ ...formData, company: e.target.value })}
-                                className="w-full bg-white border border-teal-deep/15 rounded-xl px-3 py-2 text-xs focus:outline-none"
-                              />
-                            </div>
-                            <div className="grid grid-cols-2 gap-3">
-                              <input 
-                                type="email"
-                                required
-                                placeholder="Work Email"
-                                value={formData.email}
-                                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                                className="w-full bg-white border border-teal-deep/15 rounded-xl px-3 py-2 text-xs focus:outline-none"
-                              />
-                              <input 
-                                type="tel"
-                                required
-                                placeholder="Phone (WhatsApp)"
-                                value={formData.phone}
-                                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                                className="w-full bg-white border border-teal-deep/15 rounded-xl px-3 py-2 text-xs focus:outline-none"
-                              />
-                            </div>
-                            <div className="grid grid-cols-2 gap-3 items-center">
-                              <label className="text-[12px] font-bold text-teal-deep/60">Estimated Qty:</label>
-                              <select 
-                                value={formData.quantity}
-                                onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
-                                className="w-full bg-white border border-teal-deep/15 rounded-xl px-2 py-1.5 text-xs focus:outline-none text-teal-deep"
-                              >
-                                <option value="30-50">30 to 50 boxes</option>
-                                <option value="50-100">50 to 100 boxes</option>
-                                <option value="100-300">100 to 300 boxes</option>
-                                <option value="300+">300+ boxes</option>
-                              </select>
-                            </div>
-                            <textarea 
-                              rows={2}
-                              placeholder="Any custom instructions or modifications..."
-                              value={formData.details}
-                              onChange={(e) => setFormData({ ...formData, details: e.target.value })}
-                              className="w-full bg-white border border-teal-deep/15 rounded-2xl px-3 py-2 text-xs focus:outline-none resize-none"
-                            />
-                            <button 
-                              type="submit"
-                              disabled={isSubmitting}
-                              className="w-full py-3 bg-teal-deep hover:bg-teal-deep/95 text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow"
-                            >
-                              {isSubmitting ? "Logging Inquiry..." : "Log Diwali Box Inquiry"}
-                            </button>
-                          </form>
-                        ) : (
-                          <div className="text-center py-4 bg-emerald-50 border border-emerald-200 rounded-2xl space-y-2">
-                            <span className="font-bold text-xs text-emerald-800 block">Inquiry Submitted!</span>
-                            <span className="text-[12px] text-emerald-700 leading-relaxed block max-w-xs mx-auto px-4">
-                              We have registered your request for &quot;{selectedProduct.name}&quot;. Our Diwali consultant will WhatsApp you shortly!
-                            </span>
-                          </div>
-                        )}
-                      </AnimatePresence>
+                    {/* Ordering closed — this collection's season has passed */}
+                    <div className="border-t border-teal-deep/5 pt-6">
+                      <div className="text-center py-4 bg-teal-deep/5 border border-teal-deep/10 rounded-2xl space-y-1">
+                        <span className="font-bold text-xs text-teal-deep block">Not Accepting Orders</span>
+                        <span className="text-[12px] text-teal-deep/60 leading-relaxed block max-w-xs mx-auto px-4">
+                          This Diwali collection&apos;s season has passed — shown here for reference only.
+                        </span>
+                      </div>
                     </div>
                   </div>
 
