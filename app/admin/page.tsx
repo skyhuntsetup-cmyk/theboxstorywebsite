@@ -134,6 +134,52 @@ export default function AdminDashboard() {
     }
   };
 
+  // Bulk Edit Details — same local-pending-state + single-batch-save pattern
+  // as Bulk Categorize above, but for price/stock instead of store/category.
+  const [isBulkDetailsMode, setIsBulkDetailsMode] = useState(false);
+  const [pendingDetailChanges, setPendingDetailChanges] = useState<Record<string, { price: number; stock_quantity: number | null }>>({});
+  const [isSavingDetails, setIsSavingDetails] = useState(false);
+
+  const getDetailValue = (prod: ProductWithCategories) =>
+    pendingDetailChanges[prod.id] || { price: prod.price, stock_quantity: prod.stock_quantity };
+
+  const updateDetailPrice = (prod: ProductWithCategories, price: number) => {
+    const current = getDetailValue(prod);
+    setPendingDetailChanges({ ...pendingDetailChanges, [prod.id]: { ...current, price } });
+  };
+
+  const updateDetailStock = (prod: ProductWithCategories, stock_quantity: number | null) => {
+    const current = getDetailValue(prod);
+    setPendingDetailChanges({ ...pendingDetailChanges, [prod.id]: { ...current, stock_quantity } });
+  };
+
+  const saveDetailChanges = async () => {
+    const entries = Object.entries(pendingDetailChanges);
+    if (entries.length === 0) return;
+    setIsSavingDetails(true);
+    try {
+      const updates = entries.map(([id, { price, stock_quantity }]) => ({
+        id,
+        name: products.find((p) => p.id === id)?.name || "",
+        price,
+        stock_quantity,
+      }));
+      const res = await fetch("/api/admin/products/bulk-update", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ updates }),
+      });
+      const data = await res.json();
+      if (!data.success) {
+        alert(`Bulk save failed: ${data.error}`);
+      }
+      setPendingDetailChanges({});
+      setRefreshTrigger((prev) => prev + 1);
+    } finally {
+      setIsSavingDetails(false);
+    }
+  };
+
   const uploadProductImage = async (file: File, onDone: (url: string) => void) => {
     setIsUploadingProductImage(true);
     try {
@@ -1223,6 +1269,19 @@ export default function AdminDashboard() {
                     <span>{isBulkMode ? "Exit Bulk Categorize" : "Bulk Categorize"}</span>
                   </button>
                   <button
+                    onClick={() => {
+                      if (isBulkDetailsMode && Object.keys(pendingDetailChanges).length > 0 && !confirm("Discard unsaved price/stock changes?")) return;
+                      setIsBulkDetailsMode((v) => !v);
+                      setPendingDetailChanges({});
+                    }}
+                    className={`px-4 py-2 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center space-x-1.5 shadow transition-all ${
+                      isBulkDetailsMode ? "bg-rani-pink text-white hover:bg-rani-pink/90" : "border border-teal-deep/15 text-teal-deep hover:bg-teal-deep/5"
+                    }`}
+                  >
+                    <Edit3 className="w-4 h-4" />
+                    <span>{isBulkDetailsMode ? "Exit Bulk Edit Details" : "Bulk Edit Details"}</span>
+                  </button>
+                  <button
                     onClick={() => setShowAddProduct(v => !v)}
                     className="px-4 py-2 bg-teal-deep text-white rounded-xl font-bold text-xs uppercase tracking-wider flex items-center space-x-1.5 hover:bg-teal-deep/90 shadow transition-all"
                   >
@@ -1254,6 +1313,33 @@ export default function AdminDashboard() {
                       className="px-4 py-1.5 rounded-lg font-bold text-[11px] uppercase tracking-wider bg-white text-teal-deep hover:bg-white/90 disabled:opacity-40"
                     >
                       {isSavingBulk ? "Saving..." : "Save All"}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {isBulkDetailsMode && (
+                <div className="sticky top-2 z-10 flex items-center justify-between gap-3 bg-teal-deep text-white rounded-2xl px-5 py-3 shadow-lg">
+                  <span className="text-xs font-bold">
+                    {Object.keys(pendingDetailChanges).length === 0
+                      ? "Edit price/stock below — nothing is saved until you click Save."
+                      : `${Object.keys(pendingDetailChanges).length} product${Object.keys(pendingDetailChanges).length === 1 ? "" : "s"} changed`}
+                  </span>
+                  <div className="flex items-center space-x-2 flex-shrink-0">
+                    {Object.keys(pendingDetailChanges).length > 0 && (
+                      <button
+                        onClick={() => setPendingDetailChanges({})}
+                        className="px-3 py-1.5 rounded-lg font-bold text-[11px] uppercase tracking-wider border border-white/30 hover:bg-white/10"
+                      >
+                        Discard
+                      </button>
+                    )}
+                    <button
+                      onClick={saveDetailChanges}
+                      disabled={isSavingDetails || Object.keys(pendingDetailChanges).length === 0}
+                      className="px-4 py-1.5 rounded-lg font-bold text-[11px] uppercase tracking-wider bg-white text-teal-deep hover:bg-white/90 disabled:opacity-40"
+                    >
+                      {isSavingDetails ? "Saving..." : "Save All"}
                     </button>
                   </div>
                 </div>
@@ -1445,6 +1531,35 @@ export default function AdminDashboard() {
                                 onToggleStore={(id) => toggleBulkStore(prod, id)}
                                 onToggleCategory={(id) => toggleBulkCategory(prod, id)}
                               />
+                            </td>
+                          </tr>
+                        )}
+                        {isBulkDetailsMode && (
+                          <tr>
+                            <td colSpan={5} className="p-4 bg-slate-50/50">
+                              <div className="flex items-center space-x-6">
+                                <div className="space-y-1">
+                                  <label className="text-[11px] font-black uppercase tracking-widest text-teal-deep/40 block">Price (₹)</label>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    value={getDetailValue(prod).price}
+                                    onChange={(e) => updateDetailPrice(prod, Number(e.target.value))}
+                                    className="w-28 bg-white border border-teal-deep/15 rounded-lg px-3 py-1.5 text-xs focus:outline-none"
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <label className="text-[11px] font-black uppercase tracking-widest text-teal-deep/40 block">Stock Qty</label>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    value={getDetailValue(prod).stock_quantity ?? ""}
+                                    placeholder="Unlimited"
+                                    onChange={(e) => updateDetailStock(prod, e.target.value === "" ? null : Number(e.target.value))}
+                                    className="w-28 bg-white border border-teal-deep/15 rounded-lg px-3 py-1.5 text-xs focus:outline-none"
+                                  />
+                                </div>
+                              </div>
                             </td>
                           </tr>
                         )}
